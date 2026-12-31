@@ -159,7 +159,7 @@ export const api = {
     update: (jobId: string, clipIndex: number, body: { title?: string; favorite?: boolean }) =>
       request(`/api/clips/${jobId}/${clipIndex}`, { method: "PATCH", body: JSON.stringify(body) }),
     downloadUrl: (jobId: string, clipIndex: number) =>
-      request<{ downloadUrl: string }>(`/api/clips/${jobId}/${clipIndex}/download`),
+      request<{ downloadUrl: string; expiresAt?: string; retentionHours?: number }>(`/api/clips/${jobId}/${clipIndex}/download`),
     remove: (jobId: string, clipIndex: number) =>
       request(`/api/clips/${jobId}/${clipIndex}`, { method: "DELETE" }),
   },
