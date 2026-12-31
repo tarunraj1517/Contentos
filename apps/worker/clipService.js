@@ -3,6 +3,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { generateASS } = require("./captionService");
+const { detectFaceFocusX } = require("./faceTrackService");
 
 const CLIP_DIR = path.join(__dirname, "clips");
 
@@ -83,20 +84,27 @@ function renderMaster(videoFile, start, duration, out) {
  * o: { masterFile, out, aspect, quality, focusX, assFile, logoPath, logoPosition, watermark, startSec, durationSec }
  */
 async function renderFinal(o) {
-  const attempt = async (useLogo) => {
+  const attempt = async (useLogo, useExtras) => {
     const { w, h } = getOutputSize(o.aspect, o.quality);
     const crf = CRF[normalizeQuality(o.quality)];
+    const pre = [];
+    if (useExtras && o.cinemaLook) {
+      pre.push("eq=contrast=1.08:brightness=-0.02:saturation=1.12,vignette=PI/4");
+    }
     const post = [];
     if (o.assFile && fs.existsSync(o.assFile)) {
-      // ffmpeg's ass filter treats ':' as an argument separator, so any colon in the path must be escaped.
       post.push(`ass=${o.assFile.replace(/\\/g, "/").replace(/:/g, "\\\\:")}`);
     }
-    // Referral cuts carry a subtle ReelScribe watermark so the free reward cannot be confused with paid exports.
     if (o.watermark) {
       const fsz = Math.max(14, Math.round(Math.min(w, h) * 0.028));
       post.push(`drawtext=text=ContentOS:fontcolor=white@0.55:fontsize=${fsz}:box=1:boxcolor=black@0.25:boxborderw=${Math.round(fsz * 0.45)}:x=w-tw-${fsz}:y=h-th-${fsz}`);
     }
-    const base = reframeFilter(w, h, o.focusX);
+    const base = [reframeFilter(w, h, o.focusX), ...pre].join(",");
+
+    const totalDur = Number(o.clipDurationSec || o.durationSec || 0);
+    const wantOutro = Boolean(useExtras && o.punchlineOutro && totalDur >= 5);
+    const outroStart = Math.max(1, totalDur - 2.2);
+    const wantBgm = Boolean(useExtras && o.ambientBgm);
 
     const args = [];
     if (o.startSec) args.push("-ss", String(o.startSec));
@@ -104,15 +112,43 @@ async function renderFinal(o) {
     if (useLogo) args.push("-i", o.logoPath);
     if (o.durationSec) args.push("-t", String(o.durationSec));
 
+    const fcParts = [];
+    let vLabel = "[v0]";
+    fcParts.push(`[0:v]${base}[v0]`);
+
+    if (wantOutro) {
+      // Smooth punch-in zoom on the last 2.2s for viral punchline emphasis
+      fcParts.push(`[v0]split[vm][vz];[vz]scale=iw*1.12:ih*1.12,crop=${w}:${h}[vzoom];[vm][vzoom]overlay=0:0:enable='gte(t,${outroStart.toFixed(2)})'[voutro]`);
+      vLabel = "[voutro]";
+    }
+
     if (useLogo) {
       const pos = LOGO_POS[o.logoPosition] || LOGO_POS["top-right"];
       const logoH = even(h * 0.065);
-      let graph = `[0:v]${base}[v0];[1:v]scale=-2:${logoH}[lg];[v0][lg]overlay=${pos}[v1]`;
-      graph += post.length ? `;[v1]${post.join(",")}[out]` : "";
-      args.push("-filter_complex", graph, "-map", post.length ? "[out]" : "[v1]", "-map", "0:a?");
-    } else {
-      args.push("-vf", [base, ...post].join(","));
+      fcParts.push(`[1:v]scale=-2:${logoH}[lg];${vLabel}[lg]overlay=${pos}[vlogo]`);
+      vLabel = "[vlogo]";
     }
+
+    if (post.length) {
+      fcParts.push(`${vLabel}${post.join(",")}[vfinal]`);
+      vLabel = "[vfinal]";
+    }
+
+    let aMap = "0:a?";
+    if (wantBgm || wantOutro) {
+      // Synthesized copyright-free dark podcast ambient drone + optional punchline 55Hz sub-bass drop
+      const bgmExpr = wantBgm
+        ? "0.028*sin(2*PI*55*t)+0.018*sin(2*PI*82.41*t)+0.012*sin(2*PI*110*t)"
+        : "0";
+      const dropExpr = wantOutro
+        ? `+between(t,${outroStart.toFixed(2)},${(outroStart + 1.8).toFixed(2)})*0.18*sin(2*PI*(62-12*(t-${outroStart.toFixed(2)}))*t)*exp(-1.8*(t-${outroStart.toFixed(2)}))`
+        : "";
+      fcParts.push(`aevalsrc='${bgmExpr}${dropExpr}':s=44100:c=stereo:d=${Math.max(5, Math.ceil(totalDur || 30))}[synth]`);
+      fcParts.push(`[0:a][synth]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[afinal]`);
+      aMap = "[afinal]";
+    }
+
+    args.push("-filter_complex", fcParts.join(";"), "-map", vLabel, "-map", aMap);
     args.push(
       "-c:v", "libx264", "-preset", "veryfast", "-crf", String(crf), "-pix_fmt", "yuv420p",
       "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", o.out
@@ -121,13 +157,13 @@ async function renderFinal(o) {
   };
 
   const wantLogo = !!(o.logoPath && fs.existsSync(o.logoPath));
+  const wantExtras = Boolean(o.cinemaLook || o.ambientBgm || o.punchlineOutro);
   try {
-    await attempt(wantLogo);
+    await attempt(wantLogo, wantExtras);
   } catch (err) {
-    // A bad/unsupported logo file must never lose the clip: retry once without it.
-    if (!wantLogo) throw err;
-    console.error("Logo overlay failed, rendering without it:", err.message);
-    await attempt(false);
+    if (!wantLogo && !wantExtras) throw err;
+    console.error("Enhanced render failed, falling back to clean render:", err.message);
+    await attempt(false, false);
   }
 }
 
@@ -187,9 +223,18 @@ async function createAllClips(videoFile, clips, segments, words, captionSettings
         });
       }
 
+      let clipFocusX = focusX;
+      if (captionSettings?.smartFaceCrop && clipFocusX === undefined) {
+        clipFocusX = await detectFaceFocusX(masterFile, 50);
+      }
+
       await renderFinal({
-        masterFile, out: file, aspect, quality, focusX, assFile: captionsOn ? assFile : null,
-        logoPath: opts.logoPath, logoPosition: opts.logoPosition, watermark
+        masterFile, out: file, aspect, quality, focusX: clipFocusX, assFile: captionsOn ? assFile : null,
+        logoPath: opts.logoPath, logoPosition: opts.logoPosition, watermark,
+        clipDurationSec: duration,
+        cinemaLook: Boolean(captionSettings?.cinemaLook),
+        ambientBgm: Boolean(captionSettings?.ambientBgm),
+        punchlineOutro: Boolean(captionSettings?.punchlineOutro),
       });
 
       const result = {

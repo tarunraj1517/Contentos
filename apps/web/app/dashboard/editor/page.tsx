@@ -14,6 +14,16 @@ const CAPTION_LANGUAGES = ["English", "Hindi", "Hinglish"] as const;
 
 const CAPTION_STYLES = [
   {
+    id: "podcast_gold_glow",
+    name: "Podcast Gold Glow",
+    bg: "transparent",
+    text: "#FFD54F",
+    accent: "#FF9800",
+    weight: 900,
+    uppercase: true,
+    shadow: "0 0 14px rgba(255,140,0,0.95), 0 2px 10px rgba(0,0,0,0.95)",
+  },
+  {
     id: "hormozi",
     name: "Hormozi Bold",
     bg: "transparent",

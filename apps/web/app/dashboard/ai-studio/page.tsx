@@ -24,6 +24,18 @@ const CAPTION_SIZES = [
 
 const CAPTION_STYLES = [
   {
+    id: "podcast_gold_glow",
+    name: "Podcast Gold Glow",
+    bg: "transparent",
+    text: "#FFD54F",
+    accent: "#FF9800",
+    weight: 900,
+    uppercase: true,
+    shadow: "0 0 14px rgba(255,140,0,0.95), 0 2px 10px rgba(0,0,0,0.95)",
+    serif: false,
+    twoTier: true,
+  },
+  {
     id: "hormozi",
     name: "Hormozi Bold",
     bg: "transparent",
@@ -159,8 +171,12 @@ export default function AiStudioPage() {
   const [language, setLanguage] = useState<(typeof CAPTION_LANGUAGES)[number]>("Hinglish");
   const [captionPosition, setCaptionPosition] = useState<(typeof CAPTION_POSITIONS)[number]["id"]>("bottom");
   const [captionSize, setCaptionSize] = useState<(typeof CAPTION_SIZES)[number]["id"]>("md");
-  const [captionStyle, setCaptionStyle] = useState<string>("hormozi");
+  const [captionStyle, setCaptionStyle] = useState<string>("podcast_gold_glow");
   const [clipCount, setClipCount] = useState(3);
+  const [cinemaLook, setCinemaLook] = useState(true);
+  const [smartFaceCrop, setSmartFaceCrop] = useState(true);
+  const [ambientBgm, setAmbientBgm] = useState(false);
+  const [punchlineOutro, setPunchlineOutro] = useState(false);
 
   const [playing, setPlaying] = useState(true);
   const [wordIdx, setWordIdx] = useState(5);
@@ -296,6 +312,10 @@ export default function AiStudioPage() {
           captionPosition,
           captionSize,
           clipCount,
+          cinemaLook,
+          smartFaceCrop,
+          ambientBgm,
+          punchlineOutro,
           autoCaptions: true,
         },
         idempotencyKey: `studio_${targetProjectId}_${Date.now()}`,
@@ -441,15 +461,29 @@ export default function AiStudioPage() {
                   fontFamily: activeStyle.serif ? "Georgia, serif" : "inherit",
                 }}
               >
-                {visibleWords.map((w, idx) => (
-                  <span
-                    key={`${w}-${idx}`}
-                    className={idx === localActiveIdx ? "inline-block scale-105 transition-transform mx-0.5" : "mx-0.5"}
-                    style={idx === localActiveIdx ? { color: activeStyle.accent } : undefined}
-                  >
-                    {w}
-                  </span>
-                ))}
+                {"twoTier" in activeStyle && activeStyle.twoTier ? (
+                  <div className="flex flex-col items-center leading-none">
+                    <span className="text-[11px] italic font-bold tracking-wide text-[#FBBF24] opacity-95">
+                      {visibleWords.slice(0, 2).join(" ")}
+                    </span>
+                    <span
+                      className="text-[22px] font-black tracking-tight mt-0.5"
+                      style={{ color: "#FFD54F", textShadow: "0 0 18px rgba(255,120,0,0.95), 0 2px 8px rgba(0,0,0,0.95)" }}
+                    >
+                      {visibleWords.slice(2).join(" ")}
+                    </span>
+                  </div>
+                ) : (
+                  visibleWords.map((w, idx) => (
+                    <span
+                      key={`${w}-${idx}`}
+                      className={idx === localActiveIdx ? "inline-block scale-105 transition-transform mx-0.5" : "mx-0.5"}
+                      style={idx === localActiveIdx ? { color: activeStyle.accent } : undefined}
+                    >
+                      {w}
+                    </span>
+                  ))
+                )}
               </div>
             </div>
 
@@ -543,7 +577,7 @@ export default function AiStudioPage() {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[11px] font-mono uppercase text-[#8F98AD]">
-                  Choose Caption Style (10 Built-in Presets)
+                  Choose Caption Style (11 Built-in Presets)
                 </span>
                 <span className="text-[11px] text-[#8F98AD]">Tap any style to preview live above</span>
               </div>
@@ -585,6 +619,35 @@ export default function AiStudioPage() {
                     </button>
                   );
                 })}
+              </div>
+            </div>
+
+            {/* Viral Podcast Enhancers */}
+            <div className="pt-2">
+              <div className="text-[11px] font-mono uppercase text-[#8F98AD] mb-2">
+                Viral Podcast Enhancers
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {[
+                  { label: "Dark Cinema Look", active: cinemaLook, toggle: () => setCinemaLook((v) => !v) },
+                  { label: "Smart Face Crop", active: smartFaceCrop, toggle: () => setSmartFaceCrop((v) => !v) },
+                  { label: "Dark Ambient BGM", active: ambientBgm, toggle: () => setAmbientBgm((v) => !v) },
+                  { label: "Punchline Outro Drop", active: punchlineOutro, toggle: () => setPunchlineOutro((v) => !v) },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={opt.toggle}
+                    className={`flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-medium border transition ${
+                      opt.active
+                        ? "bg-[#1D4ED8]/15 border-[#3B82F6] text-white"
+                        : "bg-[#0D0F14] border-[#232938] text-[#8F98AD] hover:text-white"
+                    }`}
+                  >
+                    <span className="truncate">{opt.label}</span>
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${opt.active ? "bg-emerald-400" : "bg-[#374151]"}`} />
+                  </button>
+                ))}
               </div>
             </div>
           </div>

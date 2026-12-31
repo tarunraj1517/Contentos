@@ -22,6 +22,7 @@ const STYLE_DEFS = {
   // Professional short-form / podcast styles. These are intentionally
   // different at the WORD level, not just different base colours.
   // ContentOS V2 10 built-in viral caption presets (matches frontend style IDs 1:1)
+  "podcast_gold_glow": { size: 54, bold: true, uppercase: true, twoTier: true, marginVOverride: 185, primary: hexToAss("FFD23F"), secondary: hexToAss("FF8C00"), outline: hexToAss("FF7A00"), back: hexToAss("000000"), outlineWidth: 3, borderStyle: 1, shadow: 2, kind: "podcast_gold", accentHex: "FFD23F" },
   "hormozi":         { size: 52, bold: true,  uppercase: true,  primary: hexToAss("FFFFFF"), secondary: hexToAss("FACC15"), outline: hexToAss("000000"), back: hexToAss("000000"), outlineWidth: 4, borderStyle: 1, shadow: 3, kind: "highlight", accentHex: "FACC15" },
   "viral_yellow":    { size: 50, bold: true,  uppercase: true,  primary: hexToAss("FEF08A"), secondary: hexToAss("FFFFFF"), outline: hexToAss("000000"), back: hexToAss("000000", "40"), outlineWidth: 0, borderStyle: 3, shadow: 0, kind: "accent", accentHex: "FFFFFF" },
   "clean_minimal":   { size: 42, bold: false, uppercase: false, primary: hexToAss("F3F4F6"), secondary: hexToAss("93C5FD"), outline: hexToAss("111318"), back: hexToAss("111318", "48"), outlineWidth: 0, borderStyle: 3, shadow: 0, kind: "accent", accentHex: "93C5FD" },
@@ -211,7 +212,9 @@ function generateASS({ words, segments, clipStart, clipEnd, settings, outputPath
   const mode = settings?.captionMode || 'standard';
   const animation = String(settings?.animation || 'static').toLowerCase().replace(/\s+/g, '');
   const maxWords = Math.max(1, Math.min(7, Number(settings?.maxWordsPerLine) || 4));
-  const { alignment, marginV } = resolvePosition(settings?.position);
+  const posResolved = resolvePosition(settings?.position);
+  const alignment = posResolved.alignment;
+  const marginV = (alignment === 2 && style.marginVOverride) ? style.marginVOverride : posResolved.marginV;
 
   let clipWords = (Array.isArray(words) ? words : [])
     .filter(w => Number(w.end) > clipStart && Number(w.start) < clipEnd)
@@ -275,10 +278,22 @@ function generateASS({ words, segments, clipStart, clipEnd, settings, outputPath
       const lineEnd = line[line.length - 1].end;
       let text;
 
-      if (mode === 'karaoke') {
+      if (style.twoTier && line.length >= 2) {
+        const splitAt = Math.max(1, Math.floor(line.length / 2));
+        const topWords = line.slice(0, splitAt).map(w => w.word.toUpperCase()).join(' ');
+        const botWords = line.slice(splitAt).map(w => w.word.toUpperCase()).join(' ');
+        const topSize = Math.max(24, Math.round(style.size * 0.62));
+        const botSize = Math.round(style.size * 1.18);
+        const topLine = `{\\fs${topSize}\\i1\\b1\\c${assColor('FBBF24')}\\bord2\\blur3\\3c${assColor('92400E')}}${topWords}`;
+        const botLine = `{\\fs${botSize}\\i0\\b1\\c${assColor('FFD54F')}\\bord4\\blur8\\3c${assColor('FF6F00')}}${botWords}`;
+        text = `{\\fscx92\\fscy92\\t(0,110,\\fscx103\\fscy103)\\t(110,190,\\fscx100\\fscy100)}${topLine}\\N${botLine}`;
+      } else if (style.twoTier && line.length === 1) {
+        const botSize = Math.round(style.size * 1.28);
+        text = `{\\fscx90\\fscy90\\t(0,110,\\fscx105\\fscy105)\\t(110,190,\\fscx100\\fscy100)\\fs${botSize}\\b1\\c${assColor('FFD54F')}\\bord4\\blur8\\3c${assColor('FF6F00')}}${line[0].word.toUpperCase()}`;
+      } else if (mode === 'karaoke') {
         text = line.map((w, i) => {
           const centiseconds = Math.max(1, Math.round((w.end - w.start) * 100));
-          const styled = wordTag(style, w.word, i, line);
+          const styled = wordTag(style, style.uppercase ? w.word.toUpperCase() : w.word, i, line);
           return `{\\k${centiseconds}}${styled}`;
         }).join(' ');
       } else {

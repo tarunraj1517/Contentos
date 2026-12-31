@@ -93,12 +93,16 @@ async function processJob(job) {
           captionSettings: {
             captionsEnabled: p.autoCaptions !== false,
             enabled: p.autoCaptions !== false,
-            style: p.captionStyle || "hormozi",
+            style: p.captionStyle || "podcast_gold_glow",
             position: p.captionPosition || "bottom",
             size: p.captionSize || "md",
             language: lang,
             aspectRatio: p.aspectRatio || "9:16",
             quality: p.maxExportQuality || "1080p",
+            cinemaLook: p.cinemaLook !== false,
+            smartFaceCrop: p.smartFaceCrop !== false,
+            ambientBgm: Boolean(p.ambientBgm),
+            punchlineOutro: Boolean(p.punchlineOutro),
           },
         },
         {
