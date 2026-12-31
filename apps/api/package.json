@@ -1,0 +1,29 @@
+{
+  "name": "reelscribe",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/lib.test.js tests/routes.test.js tests/editclip.test.js tests/download.test.js",
+    "smoke": "node tests/smoke-load.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.821.0",
+    "@aws-sdk/lib-storage": "^3.821.0",
+    "@aws-sdk/s3-request-presigner": "^3.821.0",
+    "axios": "^1.7.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "express-session": "^1.18.1",
+    "groq-sdk": "^0.15.0",
+    "mongoose": "^8.7.0",
+    "multer": "^1.4.5-lts.1",
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0",
+    "razorpay": "^2.9.6",
+    "resend": "^4.0.0",
+    "youtube-transcript": "^1.2.1",
+    "connect-mongo": "^5.1.0"
+  }
+}

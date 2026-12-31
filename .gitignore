@@ -1,0 +1,15 @@
+node_modules/
+.next/
+dist/
+build/
+.env
+.env.*
+!.env.example
+cookies.txt
+*.part
+*.save
+downloads/
+uploads/*
+!uploads/.gitkeep
+clips/
+.DS_Store

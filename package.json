@@ -1,0 +1,15 @@
+{
+  "name": "contentos-monorepo",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "apps/api",
+    "apps/worker"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=apps/api run start",
+    "dev:web": "npm --workspace=apps/web run dev",
+    "dev:worker": "node apps/worker/queuePoller.js",
+    "test:api": "node --test apps/api/tests/contentos-phase1.test.js"
+  }
+}

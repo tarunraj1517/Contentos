@@ -1,0 +1,26 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --surface-light: #F9F8F6;
+  --surface-light-card: #FFFFFF;
+  --ink-light: #111318;
+  --ink-muted: #525866;
+  --border-light: #E4E2DC;
+  --accent: #1D4ED8;
+  --accent-hover: #1E40AF;
+
+  --studio-bg: #0D0F14;
+  --studio-panel: #141821;
+  --studio-border: #232938;
+  --studio-ink: #F3F4F6;
+  --studio-muted: #8F98AD;
+}
+
+body {
+  background-color: var(--surface-light);
+  color: var(--ink-light);
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
