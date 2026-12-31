@@ -17,15 +17,16 @@ export default function HomePage() {
           </Link>
           <nav className="hidden md:flex items-center gap-7 text-sm text-[#525866]">
             <Link href="#workflow" className="hover:text-[#111318]">Workflow</Link>
+            <Link href="/dashboard/ai-studio" className="hover:text-[#111318]">AI Studio</Link>
             <Link href="/dashboard/editor" className="hover:text-[#111318]">Clip Editor</Link>
             <Link href="#plans" className="hover:text-[#111318]">Pricing</Link>
           </nav>
           <div className="flex items-center gap-3">
-            <Link href="/dashboard" className="text-sm font-medium text-[#111318] px-3 py-2">
+            <Link href="/login" className="text-sm font-medium text-[#111318] px-3 py-2">
               Log in
             </Link>
             <Link
-              href="/dashboard"
+              href="/signup"
               className="text-sm font-medium bg-[#1D4ED8] hover:bg-[#1E40AF] text-white px-4 py-2 rounded-md transition-colors"
             >
               Start Free
@@ -51,10 +52,10 @@ export default function HomePage() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Link
-              href="/dashboard"
+              href="/signup"
               className="bg-[#111318] hover:bg-[#232938] text-white text-sm font-medium px-5 py-3 rounded-md transition-colors"
             >
-              Open Creator Workspace
+              Start Free Workspace
             </Link>
             <Link
               href="/dashboard/editor"
@@ -101,7 +102,7 @@ export default function HomePage() {
                   <p className="text-sm text-[#525866] mt-3">{p.desc}</p>
                 </div>
                 <Link
-                  href="/dashboard"
+                  href="/signup"
                   className="mt-6 inline-block text-center text-sm font-medium border border-[#111318] py-2 rounded-md hover:bg-[#111318] hover:text-white transition-colors"
                 >
                   Choose {p.name}

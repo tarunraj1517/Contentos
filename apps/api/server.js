@@ -13,21 +13,37 @@ const Payment = require("./models/Payment");
 const Subscription = require("./models/Subscription");
 const AdminLog = require("./models/AdminLog");
 
-const { requireAdmin } = require("./lib/auth");
+const { requireAuth, requireAdmin } = require("./lib/auth");
+const { getPlanLimits, normalizePlan } = require("./lib/plans");
 const { reclaimExpiredLeases } = require("./lib/queue");
+const { sendOtpEmail } = require("./services/emailService");
+const { getPresignedUploadUrl, getPresignedDownloadUrl } = require("./services/presignService");
+
 const createAuthRouter = require("./routes/auth");
 const createProjectsRouter = require("./routes/projects");
 const createJobsRouter = require("./routes/jobs");
+const createClipsRouter = require("./routes/clips");
 const createBillingRouter = require("./routes/billing");
 
 const app = express();
 const PORT = Number(process.env.PORT || 4000);
+const isProd = process.env.NODE_ENV === "production";
 
 app.set("trust proxy", 1);
 
+const allowedOrigins = String(process.env.FRONTEND_URL || "http://localhost:3000")
+  .split(",")
+  .map((o) => o.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || "http://localhost:3000",
+    origin(origin, cb) {
+      if (!origin) return cb(null, true);
+      const clean = origin.replace(/\/+$/, "");
+      if (allowedOrigins.includes(clean)) return cb(null, true);
+      return cb(new Error("CORS origin not allowed."));
+    },
     credentials: true,
   })
 );
@@ -51,8 +67,9 @@ app.use(
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
+      // Cross-origin Vercel -> Render session cookies require SameSite=None + Secure in production
+      sameSite: isProd ? "none" : "lax",
+      secure: isProd,
       maxAge: 7 * 24 * 60 * 60 * 1000,
     },
     ...(process.env.MONGODB_URI
@@ -71,10 +88,51 @@ app.get("/api/health", (_req, res) => {
   });
 });
 
-// Core ContentOS Phase 1 API Routes
-app.use("/api/auth", createAuthRouter({ User }));
+// Core ContentOS Routes
+app.use("/api/auth", createAuthRouter({ User, sendOtpEmail }));
 app.use("/api/projects", createProjectsRouter({ User, Project, ClipJob, JobQueue }));
-app.use("/api/jobs", createJobsRouter({ User, Project, JobQueue }));
+app.use("/api/jobs", createJobsRouter({ User, Project, JobQueue, getPresignedUploadUrl }));
+app.use("/api/clips", createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }));
+
+// Creator Dashboard Overview Endpoint (live per-account stats only)
+app.get("/api/overview", requireAuth(User), async (req, res, next) => {
+  try {
+    const user = req.authUser;
+    const plan = normalizePlan(user.plan);
+    const limits = getPlanLimits(plan);
+
+    const [recentProjects, activeJobs, totalProjects, clipJobs] = await Promise.all([
+      Project.find({ userId: user._id, deletedAt: null }).sort({ updatedAt: -1 }).limit(5).lean(),
+      JobQueue.find({ userId: user._id, status: { $in: ["pending", "processing"] } })
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+      Project.countDocuments({ userId: user._id, deletedAt: null }),
+      ClipJob.find({ userEmail: user.email }).select("clips.deleted").lean(),
+    ]);
+
+    let totalClips = 0;
+    for (const j of clipJobs) {
+      totalClips += (j.clips || []).filter((c) => !c.deleted).length;
+    }
+
+    const usedMin = user.processingMinutesUsedMonth || 0;
+    return res.json({
+      plan,
+      limits,
+      metrics: {
+        totalVideosProcessed: totalProjects,
+        totalClipsGenerated: totalClips,
+        monthlyUsageMinutes: usedMin,
+        remainingMinutes: Math.max(0, limits.monthlyProcessingMin - usedMin),
+      },
+      recentProjects,
+      activeJobs,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
 
 // Separate Admin Control Centre API (strict RBAC; never exposes secrets or keys)
 app.get("/api/admin/overview", requireAdmin(User), async (_req, res, next) => {
@@ -85,12 +143,7 @@ app.get("/api/admin/overview", requireAdmin(User), async (_req, res, next) => {
       JobQueue.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
       AdminLog.find({}).sort({ createdAt: -1 }).limit(20).lean(),
     ]);
-    return res.json({
-      totalUsers,
-      activeProjects,
-      queueStats,
-      recentLogs,
-    });
+    return res.json({ totalUsers, activeProjects, queueStats, recentLogs });
   } catch (err) {
     return next(err);
   }
@@ -103,11 +156,10 @@ app.all("/transcript*", (_req, res) => {
   });
 });
 
-// Central error handler (never leaks stack traces in production)
 app.use((err, _req, res, _next) => {
   console.error("[contentos-api]", err.message);
   return res.status(err.statusCode || 500).json({
-    error: process.env.NODE_ENV === "production" ? "Internal server error." : err.message,
+    error: isProd ? "Internal server error." : err.message,
   });
 });
 
@@ -118,7 +170,6 @@ async function start() {
     await mongoose.connect(process.env.MONGODB_URI);
     console.log("[contentos-api] Connected to MongoDB.");
 
-    // Reclaim stale EC2 worker leases every 60 seconds
     setInterval(() => {
       reclaimExpiredLeases({ JobQueue }).catch((e) => console.error("[queue-reclaim]", e.message));
     }, 60 * 1000).unref();

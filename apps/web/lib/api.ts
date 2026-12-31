@@ -1,0 +1,100 @@
+export const API_BASE = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"
+).replace(/\/+$/, "");
+
+async function request<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      ...(init.headers || {}),
+    },
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(data?.error || `Request failed (${res.status})`) as Error & {
+      status?: number;
+      code?: string;
+    };
+    err.status = res.status;
+    err.code = data?.code;
+    throw err;
+  }
+  return data as T;
+}
+
+export const api = {
+  auth: {
+    me: () => request<{ user: any }>("/api/auth/me"),
+    signup: (body: { name: string; email: string; password: string }) =>
+      request("/api/auth/signup", { method: "POST", body: JSON.stringify(body) }),
+    verifyOtp: (body: { email: string; code: string }) =>
+      request<{ user: any }>("/api/auth/verify-otp", { method: "POST", body: JSON.stringify(body) }),
+    login: (body: { email: string; password: string }) =>
+      request<{ user: any }>("/api/auth/login", { method: "POST", body: JSON.stringify(body) }),
+    logout: () => request("/api/auth/logout", { method: "POST" }),
+  },
+  overview: {
+    get: () => request<any>("/api/overview"),
+  },
+  projects: {
+    list: (params?: { q?: string; folder?: string; status?: string }) => {
+      const qs = new URLSearchParams();
+      if (params?.q) qs.set("q", params.q);
+      if (params?.folder) qs.set("folder", params.folder);
+      if (params?.status) qs.set("status", params.status);
+      const suffix = qs.toString() ? `?${qs.toString()}` : "";
+      return request<{ projects: any[] }>(`/api/projects${suffix}`);
+    },
+    create: (body: {
+      title: string;
+      folder?: string;
+      tags?: string[];
+      sourceType?: "upload" | "youtube";
+      youtubeUrl?: string;
+    }) => request<{ project: any }>("/api/projects", { method: "POST", body: JSON.stringify(body) }),
+    update: (id: string, body: Record<string, any>) =>
+      request<{ project: any }>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    duplicate: (id: string) =>
+      request<{ project: any }>(`/api/projects/${id}/duplicate`, { method: "POST" }),
+    remove: (id: string) =>
+      request<{ deleted: boolean }>(`/api/projects/${id}?confirm=true`, { method: "DELETE" }),
+  },
+  jobs: {
+    presignUpload: (body: {
+      projectId: string;
+      filename: string;
+      contentType: string;
+      fileSizeBytes: number;
+    }) =>
+      request<{ s3Key: string; uploadUrl: string | null; maxBytes: number }>(
+        "/api/jobs/presign-upload",
+        { method: "POST", body: JSON.stringify(body) }
+      ),
+    enqueue: (body: {
+      projectId: string;
+      type: "ai_detect_clips" | "render_clips" | "edit_clip" | "auto_captions";
+      payload?: Record<string, any>;
+      idempotencyKey?: string;
+    }) => request<{ job: any; deduplicated: boolean }>("/api/jobs/enqueue", { method: "POST", body: JSON.stringify(body) }),
+    get: (jobId: string) => request<{ job: any }>(`/api/jobs/${encodeURIComponent(jobId)}`),
+  },
+  clips: {
+    list: (params?: { q?: string; favorite?: boolean; projectId?: string }) => {
+      const qs = new URLSearchParams();
+      if (params?.q) qs.set("q", params.q);
+      if (params?.favorite) qs.set("favorite", "true");
+      if (params?.projectId) qs.set("projectId", params.projectId);
+      const suffix = qs.toString() ? `?${qs.toString()}` : "";
+      return request<{ clips: any[] }>(`/api/clips${suffix}`);
+    },
+    update: (jobId: string, clipIndex: number, body: { title?: string; favorite?: boolean }) =>
+      request(`/api/clips/${jobId}/${clipIndex}`, { method: "PATCH", body: JSON.stringify(body) }),
+    downloadUrl: (jobId: string, clipIndex: number) =>
+      request<{ downloadUrl: string }>(`/api/clips/${jobId}/${clipIndex}/download`),
+    remove: (jobId: string, clipIndex: number) =>
+      request(`/api/clips/${jobId}/${clipIndex}`, { method: "DELETE" }),
+  },
+};
