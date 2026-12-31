@@ -2,7 +2,7 @@ require("dotenv").config();
 const Groq = require("groq-sdk");
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
-const MODEL = "openai/gpt-oss-120b";
+const MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b"];
 const BATCH_SIZE = 35;
 
 function cleanText(value) {
@@ -18,12 +18,23 @@ async function translateBatch(items, language) {
   const payload = items.map((s, i) => ({ i, text: cleanText(s.text) }));
   const prompt = `You are preparing captions for short-form videos.\nTarget language: ${target}\n\nRules:\n- Return exactly one translated item for every input item, preserving the input index.\n- Do not add explanations.\n- Keep the same meaning and tone.\n- Keep names, numbers, slang and brand names natural.\n- Keep each caption concise; do not invent information.\n- If an input is already in the target language, lightly clean it instead of changing its meaning.\n\nReturn JSON only in this exact shape:\n{"items":[{"i":0,"text":"..."}]}\n\nInput:\n${JSON.stringify(payload)}`;
 
-  const response = await groq.chat.completions.create({
-    model: MODEL,
-    messages: [{ role: "user", content: prompt }],
-    temperature: 0.1,
-    response_format: { type: "json_object" }
-  });
+  let response;
+  let lastErr;
+  for (const model of MODELS) {
+    try {
+      response = await groq.chat.completions.create({
+        model,
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0.1,
+        response_format: { type: "json_object" }
+      });
+      break;
+    } catch (err) {
+      lastErr = err;
+      console.warn(`[captionTranslation] ${model} failed (${err.message}), trying fallback...`);
+    }
+  }
+  if (!response) throw lastErr || new Error("All translation models failed");
 
   const raw = response.choices?.[0]?.message?.content || "{}";
   const parsed = JSON.parse(raw.replace(/```json|```/g, "").trim());

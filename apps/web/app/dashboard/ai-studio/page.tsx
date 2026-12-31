@@ -826,7 +826,7 @@ export default function AiStudioPage() {
               <div className="text-[11px] font-mono uppercase text-[#8F98AD] mb-2">
                 Viral Podcast Enhancers
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
                 {[
                   { label: "Auto Cut Pauses", active: autoCutPauses, toggle: () => setAutoCutPauses((v) => !v) },
                   { label: "Dark Cinema Look", active: cinemaLook, toggle: () => setCinemaLook((v) => !v) },
