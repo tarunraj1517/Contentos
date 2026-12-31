@@ -9,7 +9,7 @@ const {
   failJob,
 } = require("../lib/queue");
 
-function createJobsRouter({ User, Project, JobQueue, getPresignedUploadUrl }) {
+function createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUploadUrl }) {
   const router = express.Router();
 
   // POST /api/jobs/presign-upload — Server-side plan limit check + S3 signed upload URL
@@ -110,7 +110,7 @@ function createJobsRouter({ User, Project, JobQueue, getPresignedUploadUrl }) {
     }
   });
 
-  // ── Internal EC2 Worker Queue Endpoints (protected by constant-time INTERNAL_SECRET) ──
+  // ── Internal EC2 Worker Queue Endpoints ──
   router.post("/worker/claim", requireInternalWorker, async (req, res, next) => {
     try {
       const workerId = String(req.body?.workerId || "").trim();
@@ -147,7 +147,7 @@ function createJobsRouter({ User, Project, JobQueue, getPresignedUploadUrl }) {
 
   router.post("/worker/:jobId/complete", requireInternalWorker, async (req, res, next) => {
     try {
-      const { workerId, result, telemetry } = req.body || {};
+      const { workerId, result = {}, telemetry = {} } = req.body || {};
       const job = await completeJob({
         JobQueue,
         jobId: req.params.jobId,
@@ -157,19 +157,50 @@ function createJobsRouter({ User, Project, JobQueue, getPresignedUploadUrl }) {
       });
       if (!job) return res.status(404).json({ error: "Active job lease not found." });
 
-      if (job.projectId) {
-        await Project.updateOne(
-          { _id: job.projectId },
-          {
-            $set: { status: "ready" },
-            $inc: {
-              "usage.processingMinutes": Math.ceil((telemetry?.videoDurationSec || 0) / 60),
-              "usage.estimatedAiCostUsd": Number(telemetry?.estimatedAiCostUsd || 0),
-            },
-          }
-        );
+      // Persist rendered clips into ClipJob so My Clips populates immediately
+      let savedClipJobId = null;
+      const renderedClips = Array.isArray(result.clips) ? result.clips : [];
+      if (ClipJob && renderedClips.length > 0) {
+        const clipJob = await ClipJob.create({
+          userEmail: job.userEmail,
+          projectId: job.projectId || null,
+          ytUrl: job.payload?.youtubeUrl || job.payload?.source?.youtubeUrl || "",
+          ytTitle: result.videoTitle || job.payload?.source?.originalFilename || "AI Studio Video",
+          sourceType: job.payload?.sourceType || job.payload?.source?.type || "youtube",
+          watermark: Boolean(job.payload?.watermark),
+          clips: renderedClips.map((c) => ({
+            title: c.title || "AI Clip",
+            reason: c.reason || "",
+            duration: Number(c.duration || 0),
+            url: c.url || "",
+            s3Key: c.s3Key || c.key || "",
+            sourceKey: c.sourceKey || "",
+            status: "rendered",
+            score: c.score ?? null,
+            hook: c.hook || "",
+            description: c.description || "",
+            hashtags: Array.isArray(c.hashtags) ? c.hashtags : [],
+          })),
+        });
+        savedClipJobId = clipJob._id;
       }
-      return res.json({ ok: true, job });
+
+      if (job.projectId) {
+        const projectUpdate = {
+          $set: { status: "ready" },
+          $inc: {
+            "usage.clipsGenerated": renderedClips.length,
+            "usage.processingMinutes": Math.ceil((telemetry.videoDurationSec || 0) / 60),
+            "usage.estimatedAiCostUsd": Number(telemetry.estimatedAiCostUsd || 0),
+          },
+        };
+        if (savedClipJobId) {
+          projectUpdate.$push = { clipJobIds: savedClipJobId };
+        }
+        await Project.updateOne({ _id: job.projectId }, projectUpdate);
+      }
+
+      return res.json({ ok: true, job, savedClipJobId });
     } catch (err) {
       return next(err);
     }

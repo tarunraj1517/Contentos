@@ -18,12 +18,19 @@ function apiHeaders() {
   };
 }
 
+function localRenderHeaders() {
+  return {
+    "x-internal-key": INTERNAL_SECRET,
+    "content-type": "application/json",
+  };
+}
+
 async function sendHeartbeat(jobId, data = {}) {
   try {
     await axios.post(
       `${API_BASE_URL}/api/jobs/worker/${encodeURIComponent(jobId)}/heartbeat`,
       { workerId: WORKER_ID, ...data },
-      { headers: apiHeaders(), timeout: 10000 }
+      { headers: apiHeaders(), timeout: 15000 }
     );
   } catch (err) {
     console.error(`[worker:${WORKER_ID}] Heartbeat failed for ${jobId}:`, err.message);
@@ -39,35 +46,55 @@ async function processJob(job) {
   try {
     await sendHeartbeat(job.jobId, { stage: "downloading", progressPct: 10 });
 
-    // Delegate to existing EC2 render server routes running locally on EC2 (port 5000)
-    // or call clipService/captionService directly in Phase 2/3.
     const localRenderUrl = (process.env.LOCAL_RENDER_URL || "http://127.0.0.1:5000").replace(/\/+$/, "");
     let result = {};
+    const p = job.payload || {};
 
     if (job.type === "edit_clip") {
       await sendHeartbeat(job.jobId, { stage: "rendering", progressPct: 45 });
-      const resp = await axios.post(`${localRenderUrl}/edit-clip`, job.payload, {
-        headers: apiHeaders(),
+      const resp = await axios.post(`${localRenderUrl}/edit-clip`, p, {
+        headers: localRenderHeaders(),
         timeout: job.timeoutMs || 25 * 60 * 1000,
       });
       result = resp.data || {};
     } else if (job.type === "ai_detect_clips" || job.type === "render_clips" || job.type === "auto_captions") {
       await sendHeartbeat(job.jobId, { stage: "analyzing", progressPct: 35 });
-      const resp = await axios.post(`${localRenderUrl}/process-clips`, {
-        jobId: job.jobId,
-        ...job.payload,
-      }, {
-        headers: apiHeaders(),
-        timeout: job.timeoutMs || 25 * 60 * 1000,
-      });
+
+      const url = p.youtubeUrl || p.source?.youtubeUrl || "";
+      const sourceKey = p.sourceKey || p.source?.s3Key || "";
+      const sourceType = p.sourceType || p.source?.type || (sourceKey ? "upload" : "youtube");
+      const lang = String(p.language || "hindi").toLowerCase();
+
+      const resp = await axios.post(
+        `${localRenderUrl}/analyze-video`,
+        {
+          jobId: job.jobId,
+          url,
+          sourceKey,
+          sourceType,
+          plan: p.plan || "starter",
+          watermark: Boolean(p.watermark),
+          brandKit: p.brandKit || null,
+          captionSettings: {
+            captionsEnabled: p.autoCaptions !== false,
+            enabled: p.autoCaptions !== false,
+            language: lang === "hinglish" ? "hindi" : lang,
+            aspectRatio: p.aspectRatio || "9:16",
+            quality: p.maxExportQuality || "1080p",
+          },
+        },
+        {
+          headers: localRenderHeaders(),
+          timeout: job.timeoutMs || 25 * 60 * 1000,
+        }
+      );
       result = resp.data || {};
     } else if (job.type === "cleanup_project_assets") {
-      const resp = await axios.post(`${localRenderUrl}/delete-clips`, {
-        keys: job.payload?.s3Keys || [],
-      }, {
-        headers: apiHeaders(),
-        timeout: 60 * 1000,
-      });
+      const resp = await axios.post(
+        `${localRenderUrl}/delete-clips`,
+        { keys: p.s3Keys || [] },
+        { headers: localRenderHeaders(), timeout: 60 * 1000 }
+      );
       result = resp.data || { cleaned: true };
     }
 
@@ -78,17 +105,18 @@ async function processJob(job) {
         result,
         telemetry: {
           processingMs: Date.now() - startedAt,
-          videoDurationSec: Number(job.payload?.source?.durationSec || 0),
+          videoDurationSec: Number(p.source?.durationSec || 0),
         },
       },
       { headers: apiHeaders(), timeout: 15000 }
     );
   } catch (err) {
-    console.error(`[worker:${WORKER_ID}] Job ${job.jobId} failed:`, err.message);
+    const detail = err.response?.data?.error || err.message;
+    console.error(`[worker:${WORKER_ID}] Job ${job.jobId} failed:`, detail);
     await axios
       .post(
         `${API_BASE_URL}/api/jobs/worker/${encodeURIComponent(job.jobId)}/fail`,
-        { workerId: WORKER_ID, errorMessage: err.message },
+        { workerId: WORKER_ID, errorMessage: detail },
         { headers: apiHeaders(), timeout: 15000 }
       )
       .catch(() => {});
@@ -112,7 +140,7 @@ async function pollLoop() {
       const { data } = await axios.post(
         `${API_BASE_URL}/api/jobs/worker/claim`,
         { workerId: WORKER_ID },
-        { headers: apiHeaders(), timeout: 10000 }
+        { headers: apiHeaders(), timeout: 15000 }
       );
       if (data && data.job) {
         activeJobs += 1;

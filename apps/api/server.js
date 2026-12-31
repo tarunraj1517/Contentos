@@ -90,7 +90,7 @@ app.get("/api/health", (_req, res) => {
 // Core ContentOS Routes
 app.use("/api/auth", createAuthRouter({ User, sendOtpEmail }));
 app.use("/api/projects", createProjectsRouter({ User, Project, ClipJob, JobQueue }));
-app.use("/api/jobs", createJobsRouter({ User, Project, JobQueue, getPresignedUploadUrl }));
+app.use("/api/jobs", createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUploadUrl }));
 app.use("/api/clips", createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }));
 app.use("/api/brand-kits", createBrandKitsRouter({ User, BrandKit }));
 
