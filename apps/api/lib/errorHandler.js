@@ -19,6 +19,13 @@ function isTechnicalError(message) {
 }
 
 function sanitizeUserError(rawMessage, context = "general") {
+  const raw = String(rawMessage || "");
+  if (/youtube|yt-dlp|sign in to confirm|not a bot|cookies/i.test(raw)) {
+    return "YouTube blocked automated download for this link. Please upload the MP4 video directly or try another link.";
+  }
+  if (/no clips could be found|empty transcript/i.test(raw)) {
+    return "No clear speech moments were found to cut into clips. Try a longer talking video with clear audio.";
+  }
   const text = String(rawMessage || "").trim();
 
   if (context === "job") {

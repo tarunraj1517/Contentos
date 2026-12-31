@@ -103,6 +103,7 @@ async function processJob(job) {
             smartFaceCrop: p.smartFaceCrop !== false,
             ambientBgm: Boolean(p.ambientBgm),
             punchlineOutro: Boolean(p.punchlineOutro),
+            autoCutPauses: p.autoCutPauses !== false,
           },
         },
         {
@@ -111,6 +112,9 @@ async function processJob(job) {
         }
       );
       result = resp.data || {};
+      if (result.success === false) {
+        throw new Error(result.error || "Video processing failed.");
+      }
     } else if (job.type === "cleanup_project_assets") {
       const resp = await axios.post(
         `${localRenderUrl}/delete-clips`,
@@ -133,12 +137,13 @@ async function processJob(job) {
       { headers: apiHeaders(), timeout: 15000 }
     );
   } catch (err) {
-    const detail = err.response?.data?.error || err.message;
-    console.error(`[worker:${WORKER_ID}] Job ${job.jobId} failed:`, detail);
+    const detail = err.response?.data?.error || err.message || "Worker processing failed";
+    const isFatal = /invalid youtube|bot|cookies|sign in|no clips|empty transcript|exceeds|plan supports|unavailable|private video|400|403/i.test(detail);
+    console.error(`[worker:${WORKER_ID}] Job ${job.jobId} failed (fatal=${isFatal}):`, detail);
     await axios
       .post(
         `${API_BASE_URL}/api/jobs/worker/${encodeURIComponent(job.jobId)}/fail`,
-        { workerId: WORKER_ID, errorMessage: detail },
+        { workerId: WORKER_ID, errorMessage: detail, fatal: isFatal },
         { headers: apiHeaders(), timeout: 15000 }
       )
       .catch(() => {});

@@ -37,7 +37,7 @@ async function downloadYoutube(url) {
     [
       "--force-ipv4",
       "--geo-bypass",
-      "--extractor-args", "youtube:player_client=android,ios,web_safari",
+      "--extractor-args", "youtube:player_client=android_vr,tv_embedded,mweb,ios",
       "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]/best",
       "--merge-output-format", "mp4",
       "--no-playlist",
@@ -79,7 +79,7 @@ function getVideoTitle(url) {
     const cookiesPath = process.env.YTDLP_COOKIES_FILE || path.join(__dirname, "cookies.txt");
     const args = [
       "--force-ipv4",
-      "--extractor-args", "youtube:player_client=android,ios,web_safari",
+      "--extractor-args", "youtube:player_client=android_vr,tv_embedded,mweb,ios",
       "--skip-download",
       "--print", "%(title)s",
     ];

@@ -141,6 +141,10 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
       if (!job) return res.status(404).json({ error: "Job not found." });
 
       const isAdmin = req.authUser.role === "admin";
+      const rawErr = job.lastError || job.error || "";
+      if (rawErr) {
+        job.userError = sanitizeUserError(rawErr, "job");
+      }
       if (!isAdmin) {
         if (job.error) job.error = sanitizeUserError(job.error, "job");
         if (job.lastError) job.lastError = sanitizeUserError(job.lastError, "job");
@@ -261,12 +265,13 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
 
   router.post("/worker/:jobId/fail", requireInternalWorker, async (req, res, next) => {
     try {
-      const { workerId, errorMessage } = req.body || {};
+      const { workerId, errorMessage, fatal = false } = req.body || {};
       const job = await failJob({
         JobQueue,
         jobId: req.params.jobId,
         workerId,
         errorMessage,
+        fatal: Boolean(fatal),
       });
       if (!job) return res.status(404).json({ error: "Active job lease not found." });
 

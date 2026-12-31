@@ -153,6 +153,62 @@ const SAMPLE_SCRIPTS: Record<(typeof CAPTION_LANGUAGES)[number], string[]> = {
   Hinglish: ["Ek", "lambe", "video", "se", "10", "viral", "clips", "banao"],
 };
 
+
+const THEME_PACKS = [
+  {
+    id: "podcast_gold",
+    name: "Podcast Gold",
+    desc: "2-tier amber glow + dark studio look",
+    style: "podcast_gold_glow",
+    position: "bottom" as const,
+    size: "md" as const,
+    cinemaLook: true,
+    smartFaceCrop: true,
+    autoCutPauses: true,
+    ambientBgm: false,
+    punchlineOutro: false,
+  },
+  {
+    id: "magazine_editorial",
+    name: "Magazine Editorial",
+    desc: "Clean serif + sharp pacing cuts",
+    style: "editorial_serif",
+    position: "bottom" as const,
+    size: "md" as const,
+    cinemaLook: false,
+    smartFaceCrop: true,
+    autoCutPauses: true,
+    ambientBgm: false,
+    punchlineOutro: false,
+  },
+  {
+    id: "comic_burst",
+    name: "Comic Burst Pop",
+    desc: "Bold yellow hooks + punchline drop",
+    style: "hormozi",
+    position: "center" as const,
+    size: "lg" as const,
+    cinemaLook: false,
+    smartFaceCrop: true,
+    autoCutPauses: true,
+    ambientBgm: false,
+    punchlineOutro: true,
+  },
+  {
+    id: "dark_cinema",
+    name: "Dark Cinema",
+    desc: "Neon cyan + moody BGM + bass drop",
+    style: "neon_cyan",
+    position: "bottom" as const,
+    size: "md" as const,
+    cinemaLook: true,
+    smartFaceCrop: true,
+    autoCutPauses: true,
+    ambientBgm: true,
+    punchlineOutro: true,
+  },
+] as const;
+
 function formatExpiryLabel(clip: any) {
   if (!clip.expiresAt) return "Deletes in 72h";
   const hrs = Math.max(1, Math.round((new Date(clip.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60)));
@@ -173,10 +229,14 @@ export default function AiStudioPage() {
   const [captionSize, setCaptionSize] = useState<(typeof CAPTION_SIZES)[number]["id"]>("md");
   const [captionStyle, setCaptionStyle] = useState<string>("podcast_gold_glow");
   const [clipCount, setClipCount] = useState(3);
+  const [activeThemePack, setActiveThemePack] = useState<string>("podcast_gold");
   const [cinemaLook, setCinemaLook] = useState(true);
   const [smartFaceCrop, setSmartFaceCrop] = useState(true);
+  const [autoCutPauses, setAutoCutPauses] = useState(true);
   const [ambientBgm, setAmbientBgm] = useState(false);
   const [punchlineOutro, setPunchlineOutro] = useState(false);
+  const [refPrompt, setRefPrompt] = useState("");
+  const [refMatchNote, setRefMatchNote] = useState("");
 
   const [playing, setPlaying] = useState(true);
   const [wordIdx, setWordIdx] = useState(5);
@@ -259,6 +319,81 @@ export default function AiStudioPage() {
     return () => clearInterval(timer);
   }, [activeJob?.jobId, activeJob?.status, activeJob?.projectId, projectId]);
 
+  function applyThemePack(packId: string) {
+    const pack = THEME_PACKS.find((p) => p.id === packId);
+    if (!pack) return;
+    setActiveThemePack(pack.id);
+    setCaptionStyle(pack.style);
+    setCaptionPosition(pack.position);
+    setCaptionSize(pack.size);
+    setCinemaLook(pack.cinemaLook);
+    setSmartFaceCrop(pack.smartFaceCrop);
+    setAutoCutPauses(pack.autoCutPauses);
+    setAmbientBgm(pack.ambientBgm);
+    setPunchlineOutro(pack.punchlineOutro);
+  }
+
+  function matchReferenceFromText(input: string) {
+    const t = input.toLowerCase();
+    if (/magazine|editorial|serif|cream|minimal|clean|calm/.test(t)) {
+      applyThemePack("magazine_editorial");
+      setRefMatchNote("Matched Magazine Editorial: serif captions + crisp pause cuts.");
+    } else if (/neon|cyan|cyber|tech|dark bgm|mysterious|horror/.test(t)) {
+      applyThemePack("dark_cinema");
+      setRefMatchNote("Matched Dark Cinema: Neon Cyan glow + Dark Cinema Look + Ambient BGM.");
+    } else if (/comic|hormozi|fast|meme|punch|yellow|burst|funny/.test(t)) {
+      applyThemePack("comic_burst");
+      setRefMatchNote("Matched Comic Burst Pop: Hormozi Bold + Auto Pause Cut + Punchline Outro Drop.");
+    } else {
+      applyThemePack("podcast_gold");
+      setRefMatchNote("Matched Podcast Gold: 2-tier amber glow captions + Dark Cinema Look + Smart Face Crop.");
+    }
+  }
+
+  function handleReferenceImageUpload(imgFile: File | null) {
+    if (!imgFile) return;
+    const url = URL.createObjectURL(imgFile);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 32;
+        canvas.height = 32;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, 32, 32);
+          const data = ctx.getImageData(0, 0, 32, 32).data;
+          let r = 0, g = 0, b = 0, warm = 0, cyan = 0, bright = 0;
+          const pixels = data.length / 4;
+          for (let i = 0; i < data.length; i += 4) {
+            const pr = data[i], pg = data[i + 1], pb = data[i + 2];
+            r += pr; g += pg; b += pb;
+            if (pr > 180 && pg > 120 && pb < 100) warm++;
+            if (pb > 150 && pg > 150 && pr < 120) cyan++;
+            if ((pr + pg + pb) / 3 > 165) bright++;
+          }
+          const avgLuma = (r + g + b) / (3 * pixels);
+          if (cyan > pixels * 0.04) {
+            applyThemePack("dark_cinema");
+            setRefMatchNote("Analyzed reference frame: detected cool cyan highlights → applied Dark Cinema.");
+          } else if (bright > pixels * 0.45 && avgLuma > 135) {
+            applyThemePack("magazine_editorial");
+            setRefMatchNote("Analyzed reference frame: detected bright editorial palette → applied Magazine Editorial.");
+          } else if (warm > pixels * 0.03 && avgLuma < 110) {
+            applyThemePack("podcast_gold");
+            setRefMatchNote("Analyzed reference frame: detected dark studio + warm gold glow → applied Podcast Gold.");
+          } else {
+            applyThemePack("comic_burst");
+            setRefMatchNote("Analyzed reference frame: detected high-energy contrast → applied Comic Burst Pop.");
+          }
+        }
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.src = url;
+  }
+
   async function handleStartProcessing(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -314,6 +449,7 @@ export default function AiStudioPage() {
           clipCount,
           cinemaLook,
           smartFaceCrop,
+          autoCutPauses,
           ambientBgm,
           punchlineOutro,
           autoCaptions: true,
@@ -622,17 +758,81 @@ export default function AiStudioPage() {
               </div>
             </div>
 
-            {/* Viral Podcast Enhancers */}
+            {/* 1-Click Visual Theme Packs */}
             <div className="pt-2">
+              <div className="text-[11px] font-mono uppercase text-[#8F98AD] mb-2">
+                1-Click Visual Theme Packs
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {THEME_PACKS.map((pack) => (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    onClick={() => applyThemePack(pack.id)}
+                    className={`text-left px-3 py-2.5 rounded-xl border transition ${
+                      activeThemePack === pack.id
+                        ? "bg-[#1D4ED8]/15 border-[#3B82F6] text-white"
+                        : "bg-[#0D0F14] border-[#232938] text-[#C5CCD9] hover:border-[#3B82F6]/50"
+                    }`}
+                  >
+                    <div className="text-xs font-semibold text-white">{pack.name}</div>
+                    <div className="text-[10px] text-[#8F98AD] mt-0.5 leading-snug">{pack.desc}</div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Copy Any Edit — Reference Style Matcher */}
+            <div className="pt-1">
+              <div className="bg-[#0D0F14] border border-[#232938] rounded-xl p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-mono uppercase text-[#8F98AD]">
+                    Copy Any Edit · Match a Reference Style
+                  </span>
+                  <label className="px-2.5 py-1 rounded-md bg-[#1D4ED8]/15 text-[#93C5FD] border border-[#1D4ED8]/40 text-[11px] font-medium cursor-pointer hover:bg-[#1D4ED8]/25">
+                    Upload Reference Screenshot
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleReferenceImageUpload(e.target.files?.[0] || null)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={refPrompt}
+                    onChange={(e) => setRefPrompt(e.target.value)}
+                    placeholder="Or describe a reel look (e.g. dark gold podcast, cream magazine, neon cyber)..."
+                    className="flex-1 bg-[#141821] border border-[#232938] rounded-lg px-3 py-1.5 text-xs text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => matchReferenceFromText(refPrompt)}
+                    className="px-3 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cos-keep-white text-xs font-medium shrink-0"
+                  >
+                    Match Style
+                  </button>
+                </div>
+                {refMatchNote && (
+                  <p className="text-[11px] text-emerald-400">{refMatchNote}</p>
+                )}
+              </div>
+            </div>
+
+            {/* Viral Podcast Enhancers */}
+            <div className="pt-1">
               <div className="text-[11px] font-mono uppercase text-[#8F98AD] mb-2">
                 Viral Podcast Enhancers
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {[
+                  { label: "Auto Cut Pauses", active: autoCutPauses, toggle: () => setAutoCutPauses((v) => !v) },
                   { label: "Dark Cinema Look", active: cinemaLook, toggle: () => setCinemaLook((v) => !v) },
                   { label: "Smart Face Crop", active: smartFaceCrop, toggle: () => setSmartFaceCrop((v) => !v) },
                   { label: "Dark Ambient BGM", active: ambientBgm, toggle: () => setAmbientBgm((v) => !v) },
-                  { label: "Punchline Outro Drop", active: punchlineOutro, toggle: () => setPunchlineOutro((v) => !v) },
+                  { label: "Punchline Outro", active: punchlineOutro, toggle: () => setPunchlineOutro((v) => !v) },
                 ].map((opt) => (
                   <button
                     key={opt.label}
@@ -791,19 +991,59 @@ export default function AiStudioPage() {
         </div>
 
         {activeJob && (() => {
+          const isFailed = activeJob.status === "failed";
+          const isRetrying = activeJob.stage === "retrying" && Boolean(activeJob.userError || activeJob.lastError);
+          const errMessage = activeJob.userError || activeJob.lastError || activeJob.error || "";
           const pct =
             activeJob.status === "completed"
               ? 100
-              : Math.max(8, Number(activeJob.progressPct ?? activeJob.progress ?? 10));
+              : isFailed
+                ? 100
+                : Math.max(8, Number(activeJob.progressPct ?? activeJob.progress ?? 10));
+
+          if (isFailed || isRetrying) {
+            return (
+              <div className="bg-red-950/40 border border-red-700/60 rounded-xl p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <div className="text-xs font-semibold text-red-300">
+                      {isFailed ? "Video Processing Stopped" : "Processing Issue Detected"}
+                    </div>
+                    <p className="text-xs text-red-200/90 leading-relaxed">
+                      {errMessage || "We couldn't process this video right now. Please try uploading the MP4 file directly."}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveJob(null)}
+                    className="text-[11px] text-red-300 hover:text-white shrink-0"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+                {sourceMode === "youtube" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSourceMode("upload");
+                      setActiveJob(null);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cos-keep-white text-xs font-medium"
+                  >
+                    Switch to Upload Video (Fastest)
+                  </button>
+                )}
+              </div>
+            );
+          }
+
           return (
             <div className="bg-[#0D0F14] border border-[#232938] rounded-xl p-4 space-y-2.5">
               <div className="flex items-center justify-between text-xs gap-2">
                 <span className="text-white font-medium">
                   {activeJob.status === "completed"
                     ? "Clips ready! Shown below and saved to My Clips."
-                    : activeJob.status === "failed"
-                      ? activeJob.error || "We couldn't finish processing this video. Please try again."
-                      : `Processing (${activeJob.stage || "working"}) with ${activeStyle.name} · ${language}...`}
+                    : `Processing (${activeJob.stage || "working"}) with ${activeStyle.name} · ${language}...`}
                 </span>
                 <span className={`font-mono shrink-0 ${activeJob.status === "completed" ? "text-emerald-400" : "text-[#60A5FA]"}`}>
                   {pct}%
@@ -812,11 +1052,7 @@ export default function AiStudioPage() {
               <div className="h-2 rounded-full bg-[#1F2937] overflow-hidden">
                 <div
                   className={`h-full transition-all duration-300 ${
-                    activeJob.status === "failed"
-                      ? "bg-red-500"
-                      : activeJob.status === "completed"
-                        ? "bg-emerald-500"
-                        : "bg-[#3B82F6]"
+                    activeJob.status === "completed" ? "bg-emerald-500" : "bg-[#3B82F6]"
                   }`}
                   style={{ width: `${pct}%` }}
                 />

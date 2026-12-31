@@ -183,6 +183,67 @@ function rebase(items, start, end) {
     .map(x => ({ ...x, start: Math.max(0, Number(x.start) - start), end: Math.min(end - start, Number(x.end) - start) }));
 }
 
+
+// ── Auto Pause / Silence Cutter (never cuts a word in half) ─────────────────
+function computeKeepRanges(rebasedWords, duration, minGapSec = 0.48, padSec = 0.08) {
+  if (!Array.isArray(rebasedWords) || rebasedWords.length < 2 || !(duration > 2)) {
+    return null;
+  }
+  const sorted = [...rebasedWords]
+    .filter(w => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end > w.start)
+    .sort((a, b) => a.start - b.start);
+  if (sorted.length < 2) return null;
+
+  const raw = [];
+  for (const w of sorted) {
+    const s = Math.max(0, w.start - padSec);
+    const e = Math.min(duration, w.end + padSec);
+    if (!raw.length || s - raw[raw.length - 1].end > minGapSec) {
+      raw.push({ start: s, end: e });
+    } else {
+      raw[raw.length - 1].end = Math.max(raw[raw.length - 1].end, e);
+    }
+  }
+  // Only apply if at least 2 segments exist and we actually save >= 0.6s
+  const keptTotal = raw.reduce((acc, r) => acc + (r.end - r.start), 0);
+  if (raw.length < 2 || raw.length > 24 || duration - keptTotal < 0.6) return null;
+  return raw;
+}
+
+function remapTimeline(items, ranges) {
+  if (!Array.isArray(items) || !Array.isArray(ranges) || !ranges.length) return items;
+  const out = [];
+  let offset = 0;
+  for (const r of ranges) {
+    for (const item of items) {
+      if (item.end <= r.start || item.start >= r.end) continue;
+      const ns = offset + Math.max(0, item.start - r.start);
+      const ne = offset + Math.min(r.end - r.start, item.end - r.start);
+      if (ne > ns) out.push({ ...item, start: ns, end: ne });
+    }
+    offset += (r.end - r.start);
+  }
+  return out;
+}
+
+async function applyJumpCuts(inputFile, outFile, ranges) {
+  const parts = [];
+  const concatInputs = [];
+  ranges.forEach((r, idx) => {
+    parts.push(`[0:v]trim=start=${r.start.toFixed(3)}:end=${r.end.toFixed(3)},setpts=PTS-STARTPTS[v${idx}]`);
+    parts.push(`[0:a]atrim=start=${r.start.toFixed(3)}:end=${r.end.toFixed(3)},asetpts=PTS-STARTPTS[a${idx}]`);
+    concatInputs.push(`[v${idx}][a${idx}]`);
+  });
+  parts.push(`${concatInputs.join("")}concat=n=${ranges.length}:v=1:a=1[vout][aout]`);
+  await runFfmpeg([
+    "-i", inputFile,
+    "-filter_complex", parts.join(";"),
+    "-map", "[vout]", "-map", "[aout]",
+    "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", outFile
+  ]);
+}
+
 const MAX_CLIP_SECONDS = 120;
 
 /**
@@ -216,22 +277,46 @@ async function createAllClips(videoFile, clips, segments, words, captionSettings
 
       await renderMaster(videoFile, start, duration, masterFile);
 
+      let clipWords = rebase(words, start, end);
+      let clipSegments = rebase(segments, start, end);
+      let effectiveDuration = duration;
+      let activeMaster = masterFile;
+      let tightMaster = null;
+
+      if (captionSettings?.autoCutPauses) {
+        const ranges = computeKeepRanges(clipWords, duration);
+        if (ranges) {
+          tightMaster = path.join(CLIP_DIR, `${runId}_t${idx}.mp4`);
+          try {
+            await applyJumpCuts(masterFile, tightMaster, ranges);
+            activeMaster = tightMaster;
+            clipWords = remapTimeline(clipWords, ranges);
+            clipSegments = remapTimeline(clipSegments, ranges);
+            effectiveDuration = ranges.reduce((acc, r) => acc + (r.end - r.start), 0);
+          } catch (cutErr) {
+            console.warn(`Clip ${idx} auto-pause cut skipped:`, cutErr.message);
+            safeUnlink(tightMaster);
+            tightMaster = null;
+          }
+        }
+      }
+
       if (captionsOn) {
         generateASS({
-          words: rebase(words, start, end), segments: rebase(segments, start, end),
-          clipStart: 0, clipEnd: duration, settings: captionSettings, outputPath: assFile, playResX
+          words: clipWords, segments: clipSegments,
+          clipStart: 0, clipEnd: effectiveDuration, settings: captionSettings, outputPath: assFile, playResX
         });
       }
 
       let clipFocusX = focusX;
       if (captionSettings?.smartFaceCrop && clipFocusX === undefined) {
-        clipFocusX = await detectFaceFocusX(masterFile, 50);
+        clipFocusX = await detectFaceFocusX(activeMaster, 50);
       }
 
       await renderFinal({
-        masterFile, out: file, aspect, quality, focusX: clipFocusX, assFile: captionsOn ? assFile : null,
+        masterFile: activeMaster, out: file, aspect, quality, focusX: clipFocusX, assFile: captionsOn ? assFile : null,
         logoPath: opts.logoPath, logoPosition: opts.logoPosition, watermark,
-        clipDurationSec: duration,
+        clipDurationSec: effectiveDuration,
         cinemaLook: Boolean(captionSettings?.cinemaLook),
         ambientBgm: Boolean(captionSettings?.ambientBgm),
         punchlineOutro: Boolean(captionSettings?.punchlineOutro),
@@ -249,7 +334,7 @@ async function createAllClips(videoFile, clips, segments, words, captionSettings
       // Don't let one bad clip kill the whole batch — skip and continue.
       console.error(`Clip ${idx} failed:`, err.message);
     } finally {
-      safeUnlink(file); safeUnlink(masterFile); safeUnlink(assFile);
+      safeUnlink(file); safeUnlink(masterFile); safeUnlink(tightMaster); safeUnlink(assFile);
     }
   }
 
@@ -261,6 +346,6 @@ async function createAllClips(videoFile, clips, segments, words, captionSettings
 }
 
 module.exports = {
-  createAllClips, renderFinal, trimClip, rebase,
+  createAllClips, renderFinal, trimClip, rebase, computeKeepRanges, remapTimeline, applyJumpCuts,
   normalizeAspect, normalizeQuality, getOutputSize, playResXFor, CLIP_DIR, safeUnlink
 };

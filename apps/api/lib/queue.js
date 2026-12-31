@@ -120,11 +120,11 @@ async function completeJob({ JobQueue, jobId, workerId, result = {}, telemetry =
   );
 }
 
-async function failJob({ JobQueue, jobId, workerId, errorMessage }) {
+async function failJob({ JobQueue, jobId, workerId, errorMessage, fatal = false }) {
   const job = await JobQueue.findOne({ jobId, workerId, status: "processing" });
   if (!job) return null;
 
-  const canRetry = job.attempts < job.maxAttempts;
+  const canRetry = !fatal && job.attempts < job.maxAttempts;
   const backoffMs = Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, job.attempts));
 
   if (canRetry) {
