@@ -132,7 +132,7 @@ export default function SignupPage() {
                 type="text"
                 required
                 maxLength={6}
-                pattern="\d{6}"
+                inputMode="numeric"
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="123456"
