@@ -223,7 +223,8 @@ function generateASS({ words, segments, clipStart, clipEnd, settings, outputPath
       start: Math.max(0, Number(w.start) - clipStart),
       end: Math.min(clipEnd - clipStart, Number(w.end) - clipStart),
     }))
-    .filter(w => w.word && w.end > w.start);
+    .filter(w => w.word && w.end > w.start)
+    .sort((a, b) => a.start - b.start);
 
   const header = buildHeader(style, alignment, marginV, playResX);
 
@@ -255,9 +256,14 @@ function generateASS({ words, segments, clipStart, clipEnd, settings, outputPath
   // reveal effect and is unaffected by Max Words.
   if (mode === 'wordpop' || animation === 'wordpop') {
     const lines = groupWords(clipWords, maxWords);
-    for (const line of lines) {
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li];
+      const nextLine = lines[li + 1];
       const lineStart = line[0].start;
-      const lineEnd = line[line.length - 1].end;
+      let lineEnd = line[line.length - 1].end;
+      if (nextLine && nextLine[0].start <= lineEnd) {
+        lineEnd = Math.max(lineStart + 0.08, nextLine[0].start - 0.02);
+      }
       const text = line.map((w, i) => wordTag(style, w.word.toUpperCase(), i, line)).join(' ');
       // Quick scale-in "pop" on the whole chunk as it appears.
       const popped = `{\\fscx82\\fscy82\\t(0,90,\\fscx108\\fscy108)\\t(90,180,\\fscx100\\fscy100)}${text}`;

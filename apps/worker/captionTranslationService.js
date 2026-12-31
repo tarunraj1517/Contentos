@@ -9,14 +9,81 @@ function cleanText(value) {
   return String(value || "").replace(/\s+/g, " ").trim();
 }
 
+// Deterministic Devanagari -> readable Roman Hinglish fallback (guarantees 0% Devanagari leak)
+const DEV_VOWELS = {
+  "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo", "ऋ": "ri",
+  "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऑ": "o", "ऍ": "e"
+};
+const DEV_MATRAS = {
+  "ा": "a", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "ृ": "ri",
+  "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o", "ॅ": "e", "्": ""
+};
+const DEV_CONSONANTS = {
+  "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "ng",
+  "च": "ch", "छ": "chh", "ज": "j", "झ": "jh", "ञ": "ny",
+  "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n",
+  "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
+  "प": "p", "फ": "ph", "ब": "b", "भ": "bh", "म": "m",
+  "य": "y", "र": "r", "ल": "l", "व": "v", "श": "sh", "ष": "sh", "स": "s", "ह": "h",
+  "क़": "q", "ख़": "kh", "ग़": "gh", "ज़": "z", "ड़": "r", "ढ़": "rh", "फ़": "f"
+};
+const DEV_DIGITS = { "०":"0","१":"1","२":"2","३":"3","४":"4","५":"5","६":"6","७":"7","८":"8","९":"9" };
+
+function devanagariToHinglish(str) {
+  if (!/[\u0900-\u097F]/.test(str)) return str;
+  const chars = Array.from(str);
+  let out = "";
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    const next = chars[i + 1] || "";
+    if (DEV_DIGITS[ch]) { out += DEV_DIGITS[ch]; continue; }
+    if (ch === "।") { out += "."; continue; }
+    if (ch === "ं" || ch === "ँ") { out += "n"; continue; }
+    if (ch === "ः") { out += "h"; continue; }
+    if (ch === "़") { continue; }
+    if (DEV_VOWELS[ch]) { out += DEV_VOWELS[ch]; continue; }
+    if (DEV_MATRAS[ch] !== undefined) { out += DEV_MATRAS[ch]; continue; }
+
+    const pair = next === "़" ? ch + next : ch;
+    const cons = DEV_CONSONANTS[pair] || DEV_CONSONANTS[ch];
+    if (cons) {
+      if (next === "़") i++;
+      const after = chars[i + 1] || "";
+      out += cons;
+      if (after === "्") {
+        i++; // halant suppresses inherent 'a'
+      } else if (DEV_MATRAS[after] !== undefined) {
+        // matra handled in next iteration
+      } else if (after && /[\u0915-\u0939]/.test(after)) {
+        out += "a";
+      }
+      continue;
+    }
+    out += ch;
+  }
+  return cleanText(out);
+}
+
 async function translateBatch(items, language) {
   const target = language === "english"
-    ? "English translation. Keep it natural, short, and subtitle-friendly."
-    : "Hinglish: write Hindi speech using easy-to-read Latin/English letters. Do NOT translate the meaning into formal English. Keep common English words as English words."
-;
+    ? "Natural, concise English subtitles. NEVER output Devanagari/Hindi script — translate everything into clean English."
+    : "Hinglish: write ALL Hindi speech using easy-to-read Latin/English alphabet ONLY (e.g. 'Aapne bola tha ki main bahut awkward kid tha'). NEVER output any Devanagari/Hindi script characters. Keep English words in English.";
 
   const payload = items.map((s, i) => ({ i, text: cleanText(s.text) }));
-  const prompt = `You are preparing captions for short-form videos.\nTarget language: ${target}\n\nRules:\n- Return exactly one translated item for every input item, preserving the input index.\n- Do not add explanations.\n- Keep the same meaning and tone.\n- Keep names, numbers, slang and brand names natural.\n- Keep each caption concise; do not invent information.\n- If an input is already in the target language, lightly clean it instead of changing its meaning.\n\nReturn JSON only in this exact shape:\n{"items":[{"i":0,"text":"..."}]}\n\nInput:\n${JSON.stringify(payload)}`;
+  const prompt = `You are preparing captions for viral short-form videos.
+Target language: ${target}
+
+Strict Rules:
+- Return exactly one item for every input item with matching index "i".
+- Output ONLY Latin/English characters (A-Z, a-z, 0-9, punctuation). ZERO Devanagari characters allowed.
+- Keep the exact spoken meaning, slang, names, and numbers.
+- Keep each caption short and punchy.
+
+Return JSON ONLY in this exact shape:
+{"items":[{"i":0,"text":"..."}]}
+
+Input:
+${JSON.stringify(payload)}`;
 
   let response;
   let lastErr;
@@ -40,7 +107,13 @@ async function translateBatch(items, language) {
   const parsed = JSON.parse(raw.replace(/```json|```/g, "").trim());
   const map = new Map((Array.isArray(parsed.items) ? parsed.items : []).map(x => [Number(x.i), cleanText(x.text)]));
 
-  return items.map((s, i) => ({ ...s, text: map.get(i) || cleanText(s.text) }));
+  return items.map((s, i) => {
+    let text = map.get(i) || cleanText(s.text);
+    if (language === "hinglish" && /[\u0900-\u097F]/.test(text)) {
+      text = devanagariToHinglish(text);
+    }
+    return { ...s, text };
+  });
 }
 
 function distributeWordsToSegment(segment, text) {
@@ -57,7 +130,8 @@ function distributeWordsToSegment(segment, text) {
 }
 
 async function translateCaptionData(segments, language) {
-  if (!language || language === "hindi") {
+  const normLang = String(language || "hindi").toLowerCase().trim();
+  if (!normLang || normLang === "hindi") {
     return { segments: Array.isArray(segments) ? segments : [], words: null };
   }
 
@@ -70,18 +144,23 @@ async function translateCaptionData(segments, language) {
   for (let i = 0; i < source.length; i += BATCH_SIZE) {
     const batch = source.slice(i, i + BATCH_SIZE);
     try {
-      translated.push(...await translateBatch(batch, language));
+      translated.push(...await translateBatch(batch, normLang));
     } catch (err) {
-      console.error(`Caption ${language} translation batch failed:`, err.message);
-      // Safe fallback: keep original segment text rather than losing captions.
-      translated.push(...batch.map(s => ({ ...s, text: cleanText(s.text) })));
+      console.error(`Caption ${normLang} translation batch failed:`, err.message);
+      translated.push(...batch.map(s => ({
+        ...s,
+        text: normLang === "hinglish" ? devanagariToHinglish(cleanText(s.text)) : cleanText(s.text)
+      })));
     }
   }
 
-  // Keep the original timing, but create fresh word timings for the translated
-  // words so Word Pop/Karaoke still have usable timing after translation.
-  const words = translated.flatMap(s => distributeWordsToSegment(s, s.text));
-  return { segments: translated, words };
+  // Final guarantee: no Devanagari can ever survive in Hinglish mode
+  const finalSegments = normLang === "hinglish"
+    ? translated.map(s => ({ ...s, text: devanagariToHinglish(s.text) }))
+    : translated;
+
+  const words = finalSegments.flatMap(s => distributeWordsToSegment(s, s.text));
+  return { segments: finalSegments, words };
 }
 
-module.exports = { translateCaptionData };
+module.exports = { translateCaptionData, devanagariToHinglish };

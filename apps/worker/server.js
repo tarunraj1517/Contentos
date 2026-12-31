@@ -160,6 +160,7 @@ app.post("/analyze-video", internalAuth, async (req, res) => {
         .slice(0, requestedClipCount);
     }
 
+    console.log(`[${runId}] captionSettings => style=${captionSettings?.style}, lang=${language}, pos=${captionSettings?.position}, size=${captionSettings?.size}, autoCutPauses=${captionSettings?.autoCutPauses}`);
     console.log(`[${runId}] rendering ${analysis.clips.length} clip(s)...`);
     report({ stage: "rendering", totalClips: analysis.clips.length });
 
