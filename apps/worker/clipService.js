@@ -94,7 +94,7 @@ async function renderFinal(o) {
     // Referral cuts carry a subtle ReelScribe watermark so the free reward cannot be confused with paid exports.
     if (o.watermark) {
       const fsz = Math.max(14, Math.round(Math.min(w, h) * 0.028));
-      post.push(`drawtext=text=ReelScribe:fontcolor=white@0.55:fontsize=${fsz}:box=1:boxcolor=black@0.25:boxborderw=${Math.round(fsz * 0.45)}:x=w-tw-${fsz}:y=h-th-${fsz}`);
+      post.push(`drawtext=text=ContentOS:fontcolor=white@0.55:fontsize=${fsz}:box=1:boxcolor=black@0.25:boxborderw=${Math.round(fsz * 0.45)}:x=w-tw-${fsz}:y=h-th-${fsz}`);
     }
     const base = reframeFilter(w, h, o.focusX);
 

@@ -52,7 +52,21 @@ async function processJob(job) {
 
     if (job.type === "edit_clip") {
       await sendHeartbeat(job.jobId, { stage: "rendering", progressPct: 45 });
-      const resp = await axios.post(`${localRenderUrl}/edit-clip`, p, {
+      const lang = String(p.language || "hinglish").toLowerCase();
+      const editPayload = {
+        ...p,
+        captionSettings: {
+          captionsEnabled: p.autoCaptions !== false,
+          enabled: p.autoCaptions !== false,
+          style: p.captionStyle || "hormozi",
+          position: p.captionPosition || "bottom",
+          size: p.captionSize || "md",
+          language: lang === "hinglish" ? "hindi" : lang,
+          aspectRatio: p.aspectRatio || "9:16",
+          quality: p.maxExportQuality || "1080p",
+        },
+      };
+      const resp = await axios.post(`${localRenderUrl}/edit-clip`, editPayload, {
         headers: localRenderHeaders(),
         timeout: job.timeoutMs || 25 * 60 * 1000,
       });
@@ -63,7 +77,7 @@ async function processJob(job) {
       const url = p.youtubeUrl || p.source?.youtubeUrl || "";
       const sourceKey = p.sourceKey || p.source?.s3Key || "";
       const sourceType = p.sourceType || p.source?.type || (sourceKey ? "upload" : "youtube");
-      const lang = String(p.language || "hindi").toLowerCase();
+      const lang = String(p.language || "hinglish").toLowerCase();
 
       const resp = await axios.post(
         `${localRenderUrl}/analyze-video`,
@@ -72,12 +86,16 @@ async function processJob(job) {
           url,
           sourceKey,
           sourceType,
-          plan: p.plan || "starter",
+          plan: p.plan || "creator",
+          clipCount: Math.max(1, Math.min(8, Number(p.clipCount || 3))),
           watermark: Boolean(p.watermark),
           brandKit: p.brandKit || null,
           captionSettings: {
             captionsEnabled: p.autoCaptions !== false,
             enabled: p.autoCaptions !== false,
+            style: p.captionStyle || "hormozi",
+            position: p.captionPosition || "bottom",
+            size: p.captionSize || "md",
             language: lang === "hinglish" ? "hindi" : lang,
             aspectRatio: p.aspectRatio || "9:16",
             quality: p.maxExportQuality || "1080p",
@@ -105,7 +123,7 @@ async function processJob(job) {
         result,
         telemetry: {
           processingMs: Date.now() - startedAt,
-          videoDurationSec: Number(p.source?.durationSec || 0),
+          videoDurationSec: Number(result.videoDurationSec || p.source?.durationSec || (Array.isArray(result.clips) ? result.clips.reduce((s, c) => s + Number(c.duration || 0), 0) : 0)),
         },
       },
       { headers: apiHeaders(), timeout: 15000 }

@@ -21,6 +21,17 @@ function hexToAss(hex, alpha = "00") {
 const STYLE_DEFS = {
   // Professional short-form / podcast styles. These are intentionally
   // different at the WORD level, not just different base colours.
+  // ContentOS V2 10 built-in viral caption presets (matches frontend style IDs 1:1)
+  "hormozi":         { size: 52, bold: true,  uppercase: true,  primary: hexToAss("FFFFFF"), secondary: hexToAss("FACC15"), outline: hexToAss("000000"), back: hexToAss("000000"), outlineWidth: 4, borderStyle: 1, shadow: 3, kind: "highlight", accentHex: "FACC15" },
+  "viral_yellow":    { size: 50, bold: true,  uppercase: true,  primary: hexToAss("FEF08A"), secondary: hexToAss("FFFFFF"), outline: hexToAss("000000"), back: hexToAss("000000", "40"), outlineWidth: 0, borderStyle: 3, shadow: 0, kind: "accent", accentHex: "FFFFFF" },
+  "clean_minimal":   { size: 42, bold: false, uppercase: false, primary: hexToAss("F3F4F6"), secondary: hexToAss("93C5FD"), outline: hexToAss("111318"), back: hexToAss("111318", "48"), outlineWidth: 0, borderStyle: 3, shadow: 0, kind: "accent", accentHex: "93C5FD" },
+  "neon_cyan":       { size: 50, bold: true,  uppercase: true,  primary: hexToAss("FFFFFF"), secondary: hexToAss("22D3EE"), outline: hexToAss("002B36"), back: hexToAss("000000", "52"), outlineWidth: 3, borderStyle: 1, shadow: 5, kind: "neon", accentHex: "22D3EE" },
+  "box_highlight":   { size: 46, bold: true,  uppercase: false, primary: hexToAss("FFFFFF"), secondary: hexToAss("FDE047"), outline: hexToAss("1D4ED8"), back: hexToAss("1D4ED8", "08"), outlineWidth: 0, borderStyle: 3, shadow: 0, kind: "accent", accentHex: "FDE047" },
+  "karaoke_pop":     { size: 48, bold: true,  uppercase: true,  primary: hexToAss("E5E7EB"), secondary: hexToAss("4ADE80"), outline: hexToAss("000000"), back: hexToAss("000000", "33"), outlineWidth: 0, borderStyle: 3, shadow: 0, kind: "accent", accentHex: "4ADE80" },
+  "editorial_serif": { size: 44, bold: false, uppercase: false, primary: hexToAss("FAF8F5"), secondary: hexToAss("F59E0B"), outline: hexToAss("000000"), back: hexToAss("000000", "52"), outlineWidth: 0, borderStyle: 3, shadow: 0, kind: "accent", accentHex: "F59E0B" },
+  "high_contrast":   { size: 48, bold: true,  uppercase: true,  primary: hexToAss("111318"), secondary: hexToAss("1D4ED8"), outline: hexToAss("FFFFFF"), back: hexToAss("FFFFFF", "00"), outlineWidth: 0, borderStyle: 3, shadow: 0, kind: "accent", accentHex: "1D4ED8" },
+  "creator_coral":   { size: 48, bold: true,  uppercase: true,  primary: hexToAss("FFFFFF"), secondary: hexToAss("FB7185"), outline: hexToAss("000000"), back: hexToAss("000000", "45"), outlineWidth: 0, borderStyle: 3, shadow: 0, kind: "accent", accentHex: "FB7185" },
+  "subtle_shadow":   { size: 44, bold: true,  uppercase: false, primary: hexToAss("F9FAFB"), secondary: hexToAss("60A5FA"), outline: hexToAss("000000"), back: hexToAss("000000"), outlineWidth: 2, borderStyle: 1, shadow: 3, kind: "accent", accentHex: "60A5FA" },
   "Podcast Pro":     { size: 48, bold: true,  primary: hexToAss("FFFFFF"), secondary: hexToAss("22D3EE"), outline: hexToAss("000000"), back: hexToAss("000000"), outlineWidth: 2, borderStyle: 1, shadow: 2, kind: "podcast" },
   "Kinetic Mix":     { size: 46, bold: true,  primary: hexToAss("FFFFFF"), secondary: hexToAss("22D3EE"), outline: hexToAss("000000"), back: hexToAss("000000"), outlineWidth: 2, borderStyle: 1, shadow: 2, kind: "kinetic" },
   "Bold Highlight":  { size: 50, bold: true,  primary: hexToAss("FFFFFF"), secondary: hexToAss("FFD400"), outline: hexToAss("000000"), back: hexToAss("000000"), outlineWidth: 3, borderStyle: 1, shadow: 2, kind: "highlight" },
@@ -48,7 +59,7 @@ const STYLE_DEFS = {
 };
 
 function resolvePosition(position) {
-  const type = position?.type || "bottom";
+  const type = typeof position === "string" ? position : (position?.type || "bottom");
   if (type === "top")    return { alignment: 8, marginV: 60 };
   if (type === "center") return { alignment: 5, marginV: 0 };
   if (type === "custom") {
@@ -159,6 +170,12 @@ function wordTag(style, word, index, line) {
     case 'classic':
       if (index === keyIndex) return `{\\fs${Math.round(style.size * 1.08)}\\c${pink}\\b1}${word}`;
       return `{\\c${white}\\b1}${word}`;
+    case 'accent': {
+      const accent = assColor(style.accentHex || 'FACC15');
+      const baseText = style.primary || white;
+      if (index === keyIndex) return `{\\fs${Math.round(style.size * 1.12)}\\c${accent}\\b1}${word}`;
+      return `{\\c${baseText}${style.bold ? '\\b1' : ''}}${word}`;
+    }
     case 'minimal':
     default:
       return `{\\c${white}}${word}`;
@@ -187,7 +204,10 @@ function animateText(text, animation, startY, centerX = PLAY_RES_X / 2) {
 function generateASS({ words, segments, clipStart, clipEnd, settings, outputPath, playResX = PLAY_RES_X }) {
   if (!settings || settings.captionsEnabled !== true || settings.enabled === false) return null;
 
-  const style = STYLE_DEFS[settings?.style] || STYLE_DEFS['Podcast Pro'];
+  const baseStyle = STYLE_DEFS[settings?.style] || STYLE_DEFS['hormozi'] || STYLE_DEFS['Podcast Pro'];
+  const sizeKey = String(settings?.size || settings?.captionSize || 'md').toLowerCase();
+  const sizeScale = sizeKey === 'sm' ? 0.82 : sizeKey === 'lg' ? 1.22 : 1.0;
+  const style = { ...baseStyle, size: Math.round(baseStyle.size * sizeScale) };
   const mode = settings?.captionMode || 'standard';
   const animation = String(settings?.animation || 'static').toLowerCase().replace(/\s+/g, '');
   const maxWords = Math.max(1, Math.min(7, Number(settings?.maxWordsPerLine) || 4));
@@ -262,7 +282,7 @@ function generateASS({ words, segments, clipStart, clipEnd, settings, outputPath
           return `{\\k${centiseconds}}${styled}`;
         }).join(' ');
       } else {
-        text = line.map((w, i) => wordTag(style, w.word, i, line)).join(' ');
+        text = line.map((w, i) => wordTag(style, style.uppercase ? w.word.toUpperCase() : w.word, i, line)).join(' ');
       }
 
       const animated = animateText(text, animation, 480, playResX / 2);

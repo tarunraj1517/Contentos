@@ -88,6 +88,18 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
         });
       }
 
+      // Auto-reset monthly usage counter when crossing into a new calendar month
+      const now = new Date();
+      const lastReset = req.authUser.lastUsageResetAt ? new Date(req.authUser.lastUsageResetAt) : null;
+      if (!lastReset || lastReset.getUTCFullYear() !== now.getUTCFullYear() || lastReset.getUTCMonth() !== now.getUTCMonth()) {
+        req.authUser.processingMinutesUsedMonth = 0;
+        req.authUser.lastUsageResetAt = now;
+        await User.updateOne(
+          { _id: req.authUser._id },
+          { $set: { processingMinutesUsedMonth: 0, lastUsageResetAt: now } }
+        );
+      }
+
       if (!isAdmin && (req.authUser.processingMinutesUsedMonth || 0) >= limits.monthlyProcessingMin) {
         return res.status(402).json({
           error: `You have reached your monthly limit of ${limits.monthlyProcessingMin} processing minutes on the ${limits.label} plan.`,
@@ -214,12 +226,24 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
         savedClipJobId = clipJob._id;
       }
 
+      const billedMinutes = Math.max(
+        renderedClips.length > 0 ? 1 : 0,
+        Math.ceil((Number(telemetry.videoDurationSec) || 0) / 60)
+      );
+
+      if (job.userId && billedMinutes > 0) {
+        await User.updateOne(
+          { _id: job.userId },
+          { $inc: { processingMinutesUsedMonth: billedMinutes } }
+        );
+      }
+
       if (job.projectId) {
         const projectUpdate = {
           $set: { status: "ready" },
           $inc: {
             "usage.clipsGenerated": renderedClips.length,
-            "usage.processingMinutes": Math.ceil((telemetry.videoDurationSec || 0) / 60),
+            "usage.processingMinutes": billedMinutes,
             "usage.estimatedAiCostUsd": Number(telemetry.estimatedAiCostUsd || 0),
           },
         };
