@@ -8,6 +8,7 @@ const mongoose = require("mongoose");
 const User = require("./models/User");
 const Project = require("./models/Project");
 const ClipJob = require("./models/Clip");
+const BrandKit = require("./models/BrandKit");
 const JobQueue = require("./models/JobQueue");
 const Payment = require("./models/Payment");
 const Subscription = require("./models/Subscription");
@@ -23,6 +24,7 @@ const createAuthRouter = require("./routes/auth");
 const createProjectsRouter = require("./routes/projects");
 const createJobsRouter = require("./routes/jobs");
 const createClipsRouter = require("./routes/clips");
+const createBrandKitsRouter = require("./routes/brandKits");
 const createBillingRouter = require("./routes/billing");
 
 const app = express();
@@ -48,7 +50,6 @@ app.use(
   })
 );
 
-// Billing webhooks require raw request bodies for HMAC verification (mounted before express.json)
 app.use(
   "/api/billing",
   createBillingRouter({
@@ -67,7 +68,6 @@ app.use(
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      // Cross-origin Vercel -> Render session cookies require SameSite=None + Secure in production
       sameSite: isProd ? "none" : "lax",
       secure: isProd,
       maxAge: 7 * 24 * 60 * 60 * 1000,
@@ -78,7 +78,6 @@ app.use(
   })
 );
 
-// Healthcheck
 app.get("/api/health", (_req, res) => {
   res.json({
     service: "contentos-api",
@@ -93,8 +92,8 @@ app.use("/api/auth", createAuthRouter({ User, sendOtpEmail }));
 app.use("/api/projects", createProjectsRouter({ User, Project, ClipJob, JobQueue }));
 app.use("/api/jobs", createJobsRouter({ User, Project, JobQueue, getPresignedUploadUrl }));
 app.use("/api/clips", createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }));
+app.use("/api/brand-kits", createBrandKitsRouter({ User, BrandKit }));
 
-// Creator Dashboard Overview Endpoint (live per-account stats only)
 app.get("/api/overview", requireAuth(User), async (req, res, next) => {
   try {
     const user = req.authUser;
@@ -134,7 +133,6 @@ app.get("/api/overview", requireAuth(User), async (req, res, next) => {
   }
 });
 
-// Separate Admin Control Centre API (strict RBAC; never exposes secrets or keys)
 app.get("/api/admin/overview", requireAdmin(User), async (_req, res, next) => {
   try {
     const [totalUsers, activeProjects, queueStats, recentLogs] = await Promise.all([
@@ -149,7 +147,6 @@ app.get("/api/admin/overview", requireAdmin(User), async (_req, res, next) => {
   }
 });
 
-// Explicit removal of legacy Reelscribe standalone Transcript route
 app.all("/transcript*", (_req, res) => {
   return res.status(410).json({
     error: "Standalone Transcript page has been retired in ContentOS. Use Auto Captions inside AI Studio or Clip Editor.",

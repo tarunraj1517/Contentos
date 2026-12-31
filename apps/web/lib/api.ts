@@ -97,4 +97,13 @@ export const api = {
     remove: (jobId: string, clipIndex: number) =>
       request(`/api/clips/${jobId}/${clipIndex}`, { method: "DELETE" }),
   },
+  brandKits: {
+    list: () => request<{ brandKits: any[] }>("/api/brand-kits"),
+    create: (body: Record<string, any>) =>
+      request<{ brandKit: any }>("/api/brand-kits", { method: "POST", body: JSON.stringify(body) }),
+    update: (id: string, body: Record<string, any>) =>
+      request<{ brandKit: any }>(`/api/brand-kits/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    remove: (id: string) =>
+      request<{ deleted: boolean }>(`/api/brand-kits/${id}`, { method: "DELETE" }),
+  },
 };
