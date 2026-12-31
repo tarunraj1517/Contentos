@@ -1,103 +1,269 @@
 "use client";
-import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api } from "../../../lib/api";
 
-const CAPTION_PRESETS = [
-  { id: "hormozi", label: "Hormozi Bold" },
-  { id: "viral_yellow", label: "Viral Yellow" },
-  { id: "clean_minimal", label: "Clean Minimal" },
-  { id: "neon_cyan", label: "Neon Cyan" },
-  { id: "box_highlight", label: "Box Highlight" },
-  { id: "karaoke_pop", label: "Karaoke Pop" },
-  { id: "editorial_serif", label: "Editorial Serif" },
-  { id: "high_contrast", label: "High Contrast" },
-  { id: "creator_coral", label: "Creator Coral" },
-  { id: "subtle_shadow", label: "Subtle Shadow" },
-];
+const ASPECT_RATIOS = [
+  { id: "9:16", label: "9:16", tag: "9:16 REELS" },
+  { id: "4:5", label: "4:5", tag: "4:5 FEED" },
+  { id: "1:1", label: "1:1", tag: "1:1 SQUARE" },
+  { id: "16:9", label: "16:9", tag: "16:9 WIDE" },
+] as const;
 
-function formatHoursLeft(expiresAt?: string) {
-  if (!expiresAt) return "72h left";
-  const hrs = Math.max(1, Math.round((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60)));
-  return `${hrs}h left`;
+const CAPTION_LANGUAGES = ["English", "Hindi", "Hinglish"] as const;
+const CAPTION_POSITIONS = [
+  { id: "top", label: "Top" },
+  { id: "center", label: "Middle" },
+  { id: "bottom", label: "Bottom" },
+] as const;
+const CAPTION_SIZES = [
+  { id: "sm", label: "Small", px: "14px" },
+  { id: "md", label: "Medium", px: "17px" },
+  { id: "lg", label: "Large", px: "21px" },
+] as const;
+
+const CAPTION_STYLES = [
+  {
+    id: "hormozi",
+    name: "Hormozi Bold",
+    bg: "transparent",
+    text: "#FFFFFF",
+    accent: "#FACC15",
+    weight: 900,
+    uppercase: true,
+    shadow: "0 2px 10px rgba(0,0,0,0.95)",
+    serif: false,
+  },
+  {
+    id: "viral_yellow",
+    name: "Viral Yellow",
+    bg: "rgba(0,0,0,0.78)",
+    text: "#FEF08A",
+    accent: "#FFFFFF",
+    weight: 800,
+    uppercase: true,
+    shadow: "none",
+    serif: false,
+  },
+  {
+    id: "clean_minimal",
+    name: "Clean Minimal",
+    bg: "rgba(17,19,24,0.76)",
+    text: "#F3F4F6",
+    accent: "#93C5FD",
+    weight: 600,
+    uppercase: false,
+    shadow: "none",
+    serif: false,
+  },
+  {
+    id: "neon_cyan",
+    name: "Neon Cyan",
+    bg: "rgba(0,0,0,0.68)",
+    text: "#FFFFFF",
+    accent: "#22D3EE",
+    weight: 800,
+    uppercase: true,
+    shadow: "0 0 12px rgba(34,211,238,0.75)",
+    serif: false,
+  },
+  {
+    id: "box_highlight",
+    name: "Box Highlight",
+    bg: "#1D4ED8",
+    text: "#FFFFFF",
+    accent: "#FDE047",
+    weight: 800,
+    uppercase: false,
+    shadow: "none",
+    serif: false,
+  },
+  {
+    id: "karaoke_pop",
+    name: "Karaoke Pop",
+    bg: "rgba(0,0,0,0.82)",
+    text: "#E5E7EB",
+    accent: "#4ADE80",
+    weight: 800,
+    uppercase: true,
+    shadow: "none",
+    serif: false,
+  },
+  {
+    id: "editorial_serif",
+    name: "Editorial Serif",
+    bg: "rgba(0,0,0,0.68)",
+    text: "#FAF8F5",
+    accent: "#F59E0B",
+    weight: 700,
+    uppercase: false,
+    shadow: "none",
+    serif: true,
+  },
+  {
+    id: "high_contrast",
+    name: "High Contrast",
+    bg: "#FFFFFF",
+    text: "#111318",
+    accent: "#1D4ED8",
+    weight: 800,
+    uppercase: true,
+    shadow: "none",
+    serif: false,
+  },
+  {
+    id: "creator_coral",
+    name: "Creator Coral",
+    bg: "rgba(0,0,0,0.74)",
+    text: "#FFFFFF",
+    accent: "#FB7185",
+    weight: 800,
+    uppercase: true,
+    shadow: "none",
+    serif: false,
+  },
+  {
+    id: "subtle_shadow",
+    name: "Subtle Shadow",
+    bg: "transparent",
+    text: "#F9FAFB",
+    accent: "#60A5FA",
+    weight: 700,
+    uppercase: false,
+    shadow: "0 2px 7px rgba(0,0,0,0.95)",
+    serif: false,
+  },
+] as const;
+
+const SAMPLE_SCRIPTS: Record<(typeof CAPTION_LANGUAGES)[number], string[]> = {
+  English: ["Turn", "one", "long", "video", "into", "10", "viral", "clips"],
+  Hindi: ["एक", "लंबे", "वीडियो", "से", "10", "वायरल", "क्लिप्स", "बनाएं"],
+  Hinglish: ["Ek", "lambe", "video", "se", "10", "viral", "clips", "banao"],
+};
+
+function formatExpiryLabel(clip: any) {
+  if (!clip.expiresAt) return "Deletes in 72h";
+  const hrs = Math.max(1, Math.round((new Date(clip.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60)));
+  return clip.downloaded ? `Deletes in ${hrs}h (downloaded)` : `Deletes in ${hrs}h`;
 }
 
-function AIStudioContent() {
-  const searchParams = useSearchParams();
-  const initialProjectId = searchParams.get("projectId") || "";
-
+export default function AiStudioPage() {
   const [projects, setProjects] = useState<any[]>([]);
-  const [projectId, setProjectId] = useState(initialProjectId);
+  const [projectId, setProjectId] = useState("");
   const [sourceMode, setSourceMode] = useState<"upload" | "youtube">("upload");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [localVideoUrl, setLocalVideoUrl] = useState<string>("");
 
-  const [aspectRatio, setAspectRatio] = useState("9:16");
-  const [language, setLanguage] = useState<"English" | "Hindi" | "Hinglish">("English");
-  const [captionStyle, setCaptionStyle] = useState("hormozi");
-  const [clipCount, setClipCount] = useState(5);
+  const [aspectRatio, setAspectRatio] = useState<(typeof ASPECT_RATIOS)[number]["id"]>("9:16");
+  const [language, setLanguage] = useState<(typeof CAPTION_LANGUAGES)[number]>("Hinglish");
+  const [captionPosition, setCaptionPosition] = useState<(typeof CAPTION_POSITIONS)[number]["id"]>("bottom");
+  const [captionSize, setCaptionSize] = useState<(typeof CAPTION_SIZES)[number]["id"]>("md");
+  const [captionStyle, setCaptionStyle] = useState<string>("hormozi");
+  const [clipCount, setClipCount] = useState(3);
 
-  const [submitting, setSubmitting] = useState(false);
+  const [playing, setPlaying] = useState(true);
+  const [wordIdx, setWordIdx] = useState(5);
+  const [tick, setTick] = useState(4);
+
   const [activeJob, setActiveJob] = useState<any>(null);
   const [generatedClips, setGeneratedClips] = useState<any[]>([]);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  const activeStyle = useMemo(
+    () => CAPTION_STYLES.find((s) => s.id === captionStyle) || CAPTION_STYLES[0],
+    [captionStyle]
+  );
+
+  const activeRatioObj = useMemo(
+    () => ASPECT_RATIOS.find((r) => r.id === aspectRatio) || ASPECT_RATIOS[0],
+    [aspectRatio]
+  );
+
+  const activeSizePx = useMemo(
+    () => (CAPTION_SIZES.find((s) => s.id === captionSize) || CAPTION_SIZES[1]).px,
+    [captionSize]
+  );
 
   useEffect(() => {
     api.projects
       .list()
       .then((res) => {
-        const list = res.projects || [];
-        setProjects(list);
-        if (!initialProjectId && list.length > 0) setProjectId(list[0]._id);
+        setProjects(res.projects || []);
+        if (res.projects?.length) setProjectId(res.projects[0]._id);
       })
       .catch(() => {});
-  }, [initialProjectId]);
+  }, []);
 
-  // Poll active job progress every 4 seconds; load generated clips right on this page once done
   useEffect(() => {
-    if (!activeJob?.jobId) return;
-    if (activeJob.status === "completed") {
-      api.clips
-        .list({ projectId: activeJob.projectId || projectId || undefined })
-        .then((res) => setGeneratedClips((res.clips || []).slice(0, 12)))
-        .catch(() => {});
+    if (!file) {
+      setLocalVideoUrl("");
       return;
     }
-    if (activeJob.status === "failed") return;
+    const url = URL.createObjectURL(file);
+    setLocalVideoUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
 
+  useEffect(() => {
+    if (!playing) return;
+    const words = SAMPLE_SCRIPTS[language];
+    const timer = setInterval(() => {
+      setWordIdx((prev) => (prev + 1) % words.length);
+      setTick((prev) => (prev + 1) % 32);
+    }, 620);
+    return () => clearInterval(timer);
+  }, [playing, language]);
+
+  async function refreshGeneratedClips(targetProjectId?: string) {
+    try {
+      const res = await api.clips.list(targetProjectId ? { projectId: targetProjectId } : undefined);
+      setGeneratedClips(res.clips || []);
+    } catch {}
+  }
+
+  useEffect(() => {
+    if (!activeJob?.jobId) return;
+    if (activeJob.status === "completed" || activeJob.status === "failed") {
+      if (activeJob.status === "completed") {
+        refreshGeneratedClips(activeJob.projectId || projectId);
+      }
+      return;
+    }
     const timer = setInterval(async () => {
       try {
         const res = await api.jobs.get(activeJob.jobId);
-        if (res.job) setActiveJob(res.job);
-      } catch {
-        // ignore transient poll error
-      }
-    }, 4000);
-
+        setActiveJob(res.job);
+        if (res.job?.status === "completed") {
+          refreshGeneratedClips(res.job.projectId || projectId);
+        }
+      } catch {}
+    }, 3000);
     return () => clearInterval(timer);
-  }, [activeJob, projectId]);
+  }, [activeJob?.jobId, activeJob?.status, activeJob?.projectId, projectId]);
 
   async function handleStartProcessing(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    setGeneratedClips([]);
     setSubmitting(true);
-
     try {
       let targetProjectId = projectId;
       if (!targetProjectId) {
         const created = await api.projects.create({
-          title: sourceMode === "youtube" ? "YouTube Video Project" : file?.name || "Uploaded Video Project",
+          title:
+            sourceMode === "upload" && file
+              ? file.name.replace(/\.[^.]+$/, "")
+              : "AI Clip Session",
           sourceType: sourceMode,
-          youtubeUrl: sourceMode === "youtube" ? youtubeUrl : "",
+          youtubeUrl: sourceMode === "youtube" ? youtubeUrl.trim() : "",
         });
         targetProjectId = created.project._id;
         setProjectId(targetProjectId);
       }
 
       if (sourceMode === "upload") {
-        if (!file) throw new Error("Please select an MP4 or MOV video file first.");
+        if (!file) throw new Error("Please select a video file to upload.");
         const presign = await api.jobs.presignUpload({
           projectId: targetProjectId,
           filename: file.name,
@@ -110,12 +276,12 @@ function AIStudioContent() {
             headers: { "Content-Type": file.type || "video/mp4" },
             body: file,
           });
-          if (!uploadRes.ok) throw new Error("Your video upload couldn't complete. Please try again.");
+          if (!uploadRes.ok) {
+            throw new Error("Could not upload your video right now. Please try again.");
+          }
         }
-      } else {
-        if (!youtubeUrl.includes("youtube.com") && !youtubeUrl.includes("youtu.be")) {
-          throw new Error("Please enter a valid YouTube video URL.");
-        }
+      } else if (!youtubeUrl.trim()) {
+        throw new Error("Please paste a valid YouTube video link.");
       }
 
       const queued = await api.jobs.enqueue({
@@ -127,6 +293,8 @@ function AIStudioContent() {
           aspectRatio,
           language,
           captionStyle,
+          captionPosition,
+          captionSize,
           clipCount,
           autoCaptions: true,
         },
@@ -147,7 +315,11 @@ function AIStudioContent() {
       if (res.downloadUrl) {
         window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
         setGeneratedClips((prev) =>
-          prev.map((c) => (c.id === clip.id ? { ...c, downloaded: true, expiresAt: res.expiresAt || c.expiresAt } : c))
+          prev.map((c) =>
+            c.id === clip.id
+              ? { ...c, downloaded: true, expiresAt: res.expiresAt || c.expiresAt }
+              : c
+          )
         );
       }
     } catch (err: any) {
@@ -155,228 +327,498 @@ function AIStudioContent() {
     }
   }
 
+  const words = SAMPLE_SCRIPTS[language];
+  const windowStart = wordIdx < 4 ? 0 : 4;
+  const visibleWords = words.slice(windowStart, windowStart + 4);
+  const localActiveIdx = wordIdx - windowStart;
+
+  const stageWidthClass =
+    aspectRatio === "9:16"
+      ? "w-[235px] sm:w-[270px]"
+      : aspectRatio === "4:5"
+        ? "w-[265px] sm:w-[300px]"
+        : aspectRatio === "1:1"
+          ? "w-[280px] sm:w-[320px]"
+          : "w-full max-w-[460px]";
+
+  const stageAspectStyle =
+    aspectRatio === "9:16"
+      ? "9 / 16"
+      : aspectRatio === "4:5"
+        ? "4 / 5"
+        : aspectRatio === "1:1"
+          ? "1 / 1"
+          : "16 / 9";
+
   return (
-    <main className="p-6 md:p-8 bg-[#0D0F14] flex-1 space-y-8">
+    <main className="p-4 sm:p-6 md:p-8 bg-[#0D0F14] flex-1 space-y-6 max-w-5xl">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-white">AI Clip Generator</h1>
         <p className="text-sm text-[#8F98AD] mt-1">
-          Upload a video or paste a YouTube link. Generated clips appear right below and stay saved in My Clips.
+          Preview and lock your caption style first, then upload a video or paste a YouTube link. Generated clips appear right below and stay saved in My Clips.
         </p>
       </div>
 
-      <form onSubmit={handleStartProcessing} className="bg-[#141821] border border-[#232938] rounded-xl p-6 space-y-5 max-w-3xl">
-        <div>
-          <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">VIDEO PROJECT</label>
-          <select
-            value={projectId}
-            onChange={(e) => setProjectId(e.target.value)}
-            className="w-full bg-[#0D0F14] border border-[#232938] rounded-md px-3 py-2 text-sm text-white"
-          >
-            <option value="">+ Create a new project automatically</option>
-            {projects.map((p) => (
-              <option key={p._id} value={p._id}>
-                {p.title} ({p.folder})
-              </option>
+      {/* SECTION 1: PREVIEW BOX ON TOP + CAPTION CONTROLS DIRECTLY BELOW */}
+      <section className="bg-[#141821] border border-[#232938] rounded-2xl p-4 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            <h2 className="text-sm font-semibold text-white">Live Clip &amp; Caption Preview</h2>
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-[#0D0F14] border border-[#232938] text-[#8F98AD]">
+              {activeStyle.name} · {language}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1 bg-[#0D0F14] border border-[#232938] p-1 rounded-lg">
+            {ASPECT_RATIOS.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setAspectRatio(r.id)}
+                className={`px-2.5 py-1 rounded-md text-xs font-medium transition ${
+                  aspectRatio === r.id
+                    ? "bg-[#1D4ED8] text-white cos-keep-white"
+                    : "text-[#8F98AD] hover:text-white"
+                }`}
+              >
+                {r.label}
+              </button>
             ))}
-          </select>
+          </div>
         </div>
 
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => setSourceMode("upload")}
-            className={`px-4 py-2 text-xs font-medium rounded-md border ${
-              sourceMode === "upload" ? "border-[#1D4ED8] bg-[#1D4ED8]/20 text-white" : "border-[#232938] text-[#8F98AD]"
-            }`}
+        {/* Centered Video Preview Stage */}
+        <div className="flex flex-col items-center">
+          <div
+            className={`relative overflow-hidden rounded-2xl bg-black shadow-2xl border border-white/10 transition-all duration-300 ${stageWidthClass}`}
+            style={{ aspectRatio: stageAspectStyle }}
           >
-            Upload Video File
-          </button>
-          <button
-            type="button"
-            onClick={() => setSourceMode("youtube")}
-            className={`px-4 py-2 text-xs font-medium rounded-md border ${
-              sourceMode === "youtube" ? "border-[#1D4ED8] bg-[#1D4ED8]/20 text-white" : "border-[#232938] text-[#8F98AD]"
-            }`}
-          >
-            YouTube Link
-          </button>
+            {localVideoUrl ? (
+              <video
+                src={`${localVideoUrl}#t=0.1`}
+                preload="metadata"
+                muted
+                playsInline
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <img
+                src="/studio-preview.jpg"
+                alt="Live creator clip preview"
+                className="w-full h-full object-cover select-none"
+              />
+            )}
+
+            <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-transparent to-black/70 pointer-events-none" />
+
+            <div className="absolute top-3 left-3 right-3 flex items-center justify-between text-[10px] font-mono text-white/90">
+              <span className="px-2 py-0.5 rounded bg-black/55 backdrop-blur-sm">
+                {activeRatioObj.tag}
+              </span>
+              <span className="px-2 py-0.5 rounded bg-black/55 backdrop-blur-sm">
+                00:{String(tick).padStart(2, "0")} / 00:32
+              </span>
+            </div>
+
+            {/* Live Dynamic Caption Overlay */}
+            <div
+              className="absolute inset-x-3 flex justify-center pointer-events-none"
+              style={{
+                top: captionPosition === "top" ? "16%" : captionPosition === "center" ? "44%" : "auto",
+                bottom: captionPosition === "bottom" ? "16%" : "auto",
+              }}
+            >
+              <div
+                className="px-3 py-1.5 rounded-lg text-center max-w-[94%] leading-tight transition-all duration-150"
+                style={{
+                  backgroundColor: activeStyle.bg,
+                  color: activeStyle.text,
+                  fontWeight: activeStyle.weight,
+                  textTransform: activeStyle.uppercase ? "uppercase" : "none",
+                  textShadow: activeStyle.shadow,
+                  fontSize: activeSizePx,
+                  fontFamily: activeStyle.serif ? "Georgia, serif" : "inherit",
+                }}
+              >
+                {visibleWords.map((w, idx) => (
+                  <span
+                    key={`${w}-${idx}`}
+                    className={idx === localActiveIdx ? "inline-block scale-105 transition-transform mx-0.5" : "mx-0.5"}
+                    style={idx === localActiveIdx ? { color: activeStyle.accent } : undefined}
+                  >
+                    {w}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* Bottom Playback Bar */}
+            <div className="absolute bottom-2.5 left-3 right-3 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPlaying((p) => !p)}
+                className="w-7 h-7 rounded-full bg-black/70 hover:bg-black/90 text-white text-xs flex items-center justify-center border border-white/15 shrink-0"
+                aria-label={playing ? "Pause preview" : "Play preview"}
+              >
+                {playing ? "||" : "▶"}
+              </button>
+              <div className="flex-1 h-1.5 bg-white/20 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#3B82F6] rounded-full transition-all duration-300"
+                  style={{ width: `${Math.max(8, Math.round((tick / 32) * 100))}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* CONTROLS DIRECTLY BELOW THE PREVIEW BOX */}
+          <div className="w-full mt-5 pt-5 border-t border-[#232938] space-y-5">
+            <div className="grid sm:grid-cols-3 gap-3">
+              <div>
+                <div className="text-[11px] font-mono uppercase text-[#8F98AD] mb-1.5">Caption Language</div>
+                <div className="grid grid-cols-3 gap-1 bg-[#0D0F14] border border-[#232938] p-1 rounded-lg">
+                  {CAPTION_LANGUAGES.map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(lang);
+                        setWordIdx(0);
+                      }}
+                      className={`py-1.5 rounded-md text-xs font-medium transition ${
+                        language === lang
+                          ? "bg-[#1D4ED8] text-white cos-keep-white"
+                          : "text-[#8F98AD] hover:text-white"
+                      }`}
+                    >
+                      {lang}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-mono uppercase text-[#8F98AD] mb-1.5">Caption Position</div>
+                <div className="grid grid-cols-3 gap-1 bg-[#0D0F14] border border-[#232938] p-1 rounded-lg">
+                  {CAPTION_POSITIONS.map((pos) => (
+                    <button
+                      key={pos.id}
+                      type="button"
+                      onClick={() => setCaptionPosition(pos.id)}
+                      className={`py-1.5 rounded-md text-xs font-medium transition ${
+                        captionPosition === pos.id
+                          ? "bg-[#1D4ED8] text-white cos-keep-white"
+                          : "text-[#8F98AD] hover:text-white"
+                      }`}
+                    >
+                      {pos.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] font-mono uppercase text-[#8F98AD] mb-1.5">Caption Size</div>
+                <div className="grid grid-cols-3 gap-1 bg-[#0D0F14] border border-[#232938] p-1 rounded-lg">
+                  {CAPTION_SIZES.map((sz) => (
+                    <button
+                      key={sz.id}
+                      type="button"
+                      onClick={() => setCaptionSize(sz.id)}
+                      className={`py-1.5 rounded-md text-xs font-medium transition ${
+                        captionSize === sz.id
+                          ? "bg-[#1D4ED8] text-white cos-keep-white"
+                          : "text-[#8F98AD] hover:text-white"
+                      }`}
+                    >
+                      {sz.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* 10 Built-in Caption Style Preset Buttons */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-mono uppercase text-[#8F98AD]">
+                  Choose Caption Style (10 Built-in Presets)
+                </span>
+                <span className="text-[11px] text-[#8F98AD]">Tap any style to preview live above</span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                {CAPTION_STYLES.map((style) => {
+                  const selected = style.id === captionStyle;
+                  const samplePre = language === "Hindi" ? "क्लिप" : "CLIP";
+                  const sampleWord = language === "Hindi" ? "वायरल" : "VIRAL";
+                  return (
+                    <button
+                      key={style.id}
+                      type="button"
+                      onClick={() => setCaptionStyle(style.id)}
+                      className={`text-left rounded-xl p-2.5 bg-[#0D0F14] border transition ${
+                        selected
+                          ? "border-[#3B82F6] ring-2 ring-[#3B82F6]/30"
+                          : "border-[#232938] hover:border-[#3B82F6]/50"
+                      }`}
+                    >
+                      <div className="h-11 rounded-lg bg-[#090B10] flex items-center justify-center px-2 overflow-hidden mb-2 border border-white/10">
+                        <span
+                          className="text-[11px] px-1.5 py-0.5 rounded whitespace-nowrap"
+                          style={{
+                            backgroundColor: style.bg,
+                            color: style.text,
+                            fontWeight: style.weight,
+                            textTransform: style.uppercase ? "uppercase" : "none",
+                            textShadow: style.shadow,
+                            fontFamily: style.serif ? "Georgia, serif" : "inherit",
+                          }}
+                        >
+                          {samplePre} <span style={{ color: style.accent }}>{sampleWord}</span>
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-medium text-white truncate">{style.name}</span>
+                        {selected && <span className="text-[10px] font-mono text-[#60A5FA] shrink-0">Active</span>}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 2: VIDEO SOURCE & GENERATE BAR */}
+      <form
+        onSubmit={handleStartProcessing}
+        className="bg-[#141821] border border-[#232938] rounded-2xl p-4 sm:p-6 space-y-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-white">Add Your Video &amp; Generate Clips</h2>
+            <p className="text-xs text-[#8F98AD] mt-0.5">
+              Your chosen caption style and language will be burned directly into every generated clip.
+            </p>
+          </div>
+          <div className="flex items-center gap-1 bg-[#0D0F14] border border-[#232938] p-1 rounded-lg">
+            <button
+              type="button"
+              onClick={() => setSourceMode("upload")}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${
+                sourceMode === "upload"
+                  ? "bg-[#1D4ED8] text-white cos-keep-white"
+                  : "text-[#8F98AD] hover:text-white"
+              }`}
+            >
+              Upload Video
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceMode("youtube")}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium transition ${
+                sourceMode === "youtube"
+                  ? "bg-[#1D4ED8] text-white cos-keep-white"
+                  : "text-[#8F98AD] hover:text-white"
+              }`}
+            >
+              YouTube Link
+            </button>
+          </div>
         </div>
 
-        {sourceMode === "youtube" ? (
+        <div className="grid sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">YOUTUBE VIDEO URL</label>
-            <input
-              type="url"
-              required
-              value={youtubeUrl}
-              onChange={(e) => setYoutubeUrl(e.target.value)}
-              placeholder="https://www.youtube.com/watch?v=..."
-              className="w-full bg-[#0D0F14] border border-[#232938] rounded-md px-3 py-2.5 text-sm text-white"
-            />
-          </div>
-        ) : (
-          <div>
-            <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">VIDEO FILE (MP4 / MOV)</label>
-            <input
-              type="file"
-              accept="video/*"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-              className="w-full text-xs text-[#C5CCD9] bg-[#0D0F14] border border-[#232938] rounded-md p-3"
-            />
-          </div>
-        )}
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div>
-            <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">ASPECT RATIO</label>
+            <label className="block text-[11px] font-mono uppercase text-[#8F98AD] mb-1.5">
+              Video Project
+            </label>
             <select
-              value={aspectRatio}
-              onChange={(e) => setAspectRatio(e.target.value)}
-              className="w-full bg-[#0D0F14] border border-[#232938] rounded-md px-3 py-2 text-sm text-white"
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+              className="w-full bg-[#0D0F14] border border-[#232938] rounded-lg px-3 py-2.5 text-sm text-white"
             >
-              <option value="9:16">9:16 (Reels / Shorts)</option>
-              <option value="1:1">1:1 (Square)</option>
-              <option value="4:5">4:5 (Feed)</option>
-              <option value="16:9">16:9 (Landscape)</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">CAPTION LANGUAGE</label>
-            <select
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as "English" | "Hindi" | "Hinglish")}
-              className="w-full bg-[#0D0F14] border border-[#232938] rounded-md px-3 py-2 text-sm text-white"
-            >
-              <option value="English">English</option>
-              <option value="Hindi">Hindi</option>
-              <option value="Hinglish">Hinglish</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">CAPTION STYLE</label>
-            <select
-              value={captionStyle}
-              onChange={(e) => setCaptionStyle(e.target.value)}
-              className="w-full bg-[#0D0F14] border border-[#232938] rounded-md px-3 py-2 text-sm text-white"
-            >
-              {CAPTION_PRESETS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
+              <option value="">Create new project automatically</option>
+              {projects.map((p) => (
+                <option key={p._id} value={p._id}>
+                  {p.title}
                 </option>
               ))}
             </select>
           </div>
+
           <div>
-            <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">NUMBER OF CLIPS</label>
-            <input
-              type="number"
-              min={1}
-              max={15}
-              value={clipCount}
-              onChange={(e) => setClipCount(Number(e.target.value))}
-              className="w-full bg-[#0D0F14] border border-[#232938] rounded-md px-3 py-2 text-sm text-white"
-            />
+            <label className="block text-[11px] font-mono uppercase text-[#8F98AD] mb-1.5">
+              Clips to Cut: <span className="text-white font-semibold">{clipCount}</span>
+            </label>
+            <div className="flex items-center gap-3 h-[42px] bg-[#0D0F14] border border-[#232938] rounded-lg px-3">
+              <input
+                type="range"
+                min={1}
+                max={6}
+                value={clipCount}
+                onChange={(e) => setClipCount(Number(e.target.value))}
+                className="flex-1 accent-[#1D4ED8]"
+              />
+              <span className="text-xs font-mono text-[#8F98AD]">{clipCount} clips</span>
+            </div>
           </div>
         </div>
 
-        {error && (
-          <div className="text-xs text-red-300 bg-red-950/50 border border-red-800/60 rounded-md p-3">
-            {error}
+        {sourceMode === "upload" ? (
+          <div className="bg-[#0D0F14] border border-[#232938] rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-white truncate">
+                {file
+                  ? `${file.name} (${(file.size / (1024 * 1024)).toFixed(1)} MB)`
+                  : "Select an MP4, MOV, or MKV video from your device"}
+              </div>
+              <div className="text-[11px] text-[#8F98AD] mt-0.5">
+                Auto-deleted 24h after download (72h if unused) to keep storage clean.
+              </div>
+            </div>
+            <label className="px-3.5 py-2 rounded-lg bg-[#1D4ED8]/15 text-[#93C5FD] border border-[#1D4ED8]/40 text-xs font-medium cursor-pointer hover:bg-[#1D4ED8]/25 shrink-0">
+              {file ? "Change Video" : "Choose Video"}
+              <input
+                type="file"
+                accept="video/*"
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                className="hidden"
+              />
+            </label>
+          </div>
+        ) : (
+          <div>
+            <label className="block text-[11px] font-mono uppercase text-[#8F98AD] mb-1.5">
+              YouTube Video Link
+            </label>
+            <input
+              type="url"
+              value={youtubeUrl}
+              onChange={(e) => setYoutubeUrl(e.target.value)}
+              placeholder="https://www.youtube.com/watch?v=..."
+              className="w-full bg-[#0D0F14] border border-[#232938] rounded-xl px-3.5 py-2.5 text-sm text-white"
+            />
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white cos-keep-white text-sm font-medium px-6 py-2.5 rounded-md"
-        >
-          {submitting ? "Uploading & Starting..." : "Find & Cut Viral Clips"}
-        </button>
+        {error && (
+          <div className="text-xs text-red-300 bg-red-950/50 border border-red-800/60 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2">
+            <span>{error}</span>
+            {error.toLowerCase().includes("plan") && (
+              <Link
+                href="/dashboard/billing"
+                className="px-3 py-1 rounded bg-[#1D4ED8] text-white cos-keep-white font-medium"
+              >
+                View Plans
+              </Link>
+            )}
+          </div>
+        )}
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cos-keep-white text-sm font-semibold disabled:opacity-50 transition"
+          >
+            {submitting ? "Uploading & Starting..." : "Find & Cut Viral Clips"}
+          </button>
+        </div>
+
+        {activeJob && (
+          <div className="bg-[#0D0F14] border border-[#232938] rounded-xl p-4 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="text-white font-medium">
+                {activeJob.status === "completed"
+                  ? "Clips ready! Shown below and saved to My Clips."
+                  : activeJob.status === "failed"
+                    ? "We couldn't finish processing this video. Please try again."
+                    : `Processing with ${activeStyle.name} (${language}) captions...`}
+              </span>
+              <span className="font-mono text-[#60A5FA]">{activeJob.progress ?? 15}%</span>
+            </div>
+            <div className="h-2 rounded-full bg-[#1F2937] overflow-hidden">
+              <div
+                className={`h-full transition-all duration-300 ${
+                  activeJob.status === "failed"
+                    ? "bg-red-500"
+                    : activeJob.status === "completed"
+                      ? "bg-emerald-500"
+                      : "bg-[#3B82F6]"
+                }`}
+                style={{ width: `${activeJob.progress ?? 15}%` }}
+              />
+            </div>
+          </div>
+        )}
       </form>
 
-      {/* Live Progress */}
-      {activeJob && (
-        <section className="bg-[#141821] border border-[#232938] rounded-xl p-6 max-w-3xl space-y-3">
-          <div className="flex items-center justify-between text-xs font-mono">
-            <span className="text-[#93C5FD]">STATUS</span>
-            <span className="uppercase px-2 py-0.5 rounded bg-[#1E2433] text-white">{activeJob.status}</span>
-          </div>
-          <div className="text-sm text-[#C5CCD9]">
-            Progress: <span className="font-mono text-white">{activeJob.progressPct || 0}%</span> ({activeJob.stage || "queued"})
-          </div>
-          <div className="h-2 bg-[#0D0F14] rounded overflow-hidden">
-            <div className="h-full bg-[#1D4ED8] transition-all" style={{ width: `${activeJob.progressPct || 8}%` }} />
-          </div>
-          {activeJob.status === "completed" && (
-            <div className="pt-1 flex items-center justify-between text-xs">
-              <span className="text-emerald-400">Your clips are ready below and also saved in My Clips.</span>
-              <Link href="/dashboard/clips" className="font-mono text-[#93C5FD] hover:underline">
-                View All in My Clips →
-              </Link>
-            </div>
-          )}
-          {(activeJob.error || activeJob.lastError) && (
-            <p className="text-xs text-red-300">{activeJob.error || activeJob.lastError}</p>
-          )}
-        </section>
-      )}
-
-      {/* Generated Clips Inline Results (with First-Frame Video Preview) */}
+      {/* SECTION 3: INLINE GENERATED CLIPS (ALSO SAVED IN MY CLIPS) */}
       {generatedClips.length > 0 && (
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-white">Generated Clips ({generatedClips.length})</h2>
+              <h2 className="text-base font-semibold text-white">Generated Clips</h2>
               <p className="text-xs text-[#8F98AD]">
-                Auto-deletes 24h after download (or 72h if unused). Reload anytime and find them in My Clips.
+                First-frame previews ready right here — reload anytime and find them in My Clips.
               </p>
             </div>
-            <Link href="/dashboard/clips" className="text-xs font-mono text-[#60A5FA] hover:underline">
+            <Link
+              href="/dashboard/clips"
+              className="text-xs font-medium text-[#60A5FA] hover:underline"
+            >
               Open My Clips →
             </Link>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {generatedClips.map((c) => (
-              <div key={c.id} className="bg-[#141821] border border-[#232938] rounded-xl overflow-hidden flex flex-col justify-between">
-                {c.previewUrl ? (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {generatedClips.map((clip) => (
+              <div
+                key={clip.id}
+                className="bg-[#141821] border border-[#232938] rounded-xl overflow-hidden flex flex-col justify-between"
+              >
+                {clip.previewUrl ? (
                   <div className="aspect-[9/12] bg-black relative">
                     <video
-                      src={`${c.previewUrl}#t=0.1`}
-                      controls
+                      src={`${clip.previewUrl}#t=0.1`}
                       preload="metadata"
+                      controls
                       playsInline
                       className="w-full h-full object-cover"
                     />
                   </div>
                 ) : (
-                  <div className="aspect-[9/12] bg-[#0D0F14] flex items-center justify-center text-xs font-mono text-[#8F98AD]">
-                    Preview ready in My Clips
+                  <div className="aspect-[9/12] bg-[#0D0F14] flex items-center justify-center text-xs text-[#8F98AD]">
+                    Preview ready after render
                   </div>
                 )}
 
-                <div className="p-4 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-mono text-[#8F98AD]">
-                    <span>{c.duration ? `${c.duration}s` : "Short"}</span>
-                    <span>{formatHoursLeft(c.expiresAt)}</span>
+                <div className="p-3.5 space-y-2.5">
+                  <div>
+                    <div className="text-sm font-semibold text-white truncate">
+                      {clip.title || `Clip ${clip.clipIndex + 1}`}
+                    </div>
+                    <div className="text-[11px] font-mono text-[#8F98AD] mt-0.5">
+                      {formatExpiryLabel(clip)}
+                    </div>
                   </div>
-                  <h3 className="font-semibold text-sm text-white line-clamp-2">{c.title}</h3>
-                  {c.hook && <p className="text-xs text-[#93C5FD] line-clamp-2">{c.hook}</p>}
-                </div>
-
-                <div className="px-4 py-3 border-t border-[#232938] bg-[#11141C] flex items-center justify-between text-xs">
-                  <Link
-                    href={`/dashboard/editor?jobId=${c.jobId}&clipIndex=${c.clipIndex}`}
-                    className="font-medium text-[#93C5FD] hover:underline"
-                  >
-                    Edit Clip
-                  </Link>
-                  <button
-                    onClick={() => handleDownload(c)}
-                    className="px-3 py-1 rounded bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cos-keep-white font-medium"
-                  >
-                    Download
-                  </button>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(clip)}
+                      className="py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cos-keep-white text-xs font-medium"
+                    >
+                      {clip.downloaded ? "Download Again" : "Download MP4"}
+                    </button>
+                    <Link
+                      href={`/dashboard/editor?jobId=${encodeURIComponent(clip.jobId)}&clipIndex=${clip.clipIndex}`}
+                      className="py-2 rounded-lg bg-[#0D0F14] border border-[#232938] hover:border-[#3B82F6] text-xs font-medium text-white text-center"
+                    >
+                      Edit Clip
+                    </Link>
+                  </div>
                 </div>
               </div>
             ))}
@@ -384,13 +826,5 @@ function AIStudioContent() {
         </section>
       )}
     </main>
-  );
-}
-
-export default function AIStudioPage() {
-  return (
-    <Suspense fallback={<main className="p-8 bg-[#0D0F14] flex-1 text-xs font-mono text-[#8F98AD]">Loading AI Clip Generator...</main>}>
-      <AIStudioContent />
-    </Suspense>
   );
 }
