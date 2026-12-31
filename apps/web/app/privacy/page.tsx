@@ -1,16 +1,20 @@
 import Link from "next/link";
+import { ThemeToggle } from "../../components/ThemeToggle";
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen bg-[#F9F8F6] text-[#111318]">
+    <div className="cos-public min-h-screen bg-[#F9F8F6] text-[#111318]">
       <header className="border-b border-[#E4E2DC] bg-[#F9F8F6]">
         <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="font-semibold tracking-tight text-lg">
+          <Link href="/" className="font-semibold tracking-tight text-lg text-[#111318]">
             ContentOS
           </Link>
-          <Link href="/dashboard" className="text-sm text-[#1D4ED8] hover:underline">
-            Open Workspace
-          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeToggle variant="public" />
+            <Link href="/dashboard" className="text-sm text-[#1D4ED8] hover:underline">
+              Open Workspace
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -18,7 +22,7 @@ export default function PrivacyPolicyPage() {
         <div>
           <p className="text-xs font-mono uppercase tracking-widest text-[#1D4ED8]">Legal</p>
           <h1
-            className="text-4xl mt-2 tracking-tight"
+            className="text-4xl mt-2 tracking-tight text-[#111318]"
             style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
           >
             Privacy Policy
@@ -44,8 +48,8 @@ export default function PrivacyPolicyPage() {
 
           <h2 className="text-base font-semibold text-[#111318] pt-2">3. Payments & Third-Party Processors</h2>
           <p>
-            Subscription payments are processed securely by Razorpay (India / INR) and Stripe (International / USD).
-            ContentOS does not store raw credit card numbers or banking credentials on its servers.
+            Subscription payments are processed securely by Razorpay (INR) and Stripe (USD). ContentOS does not store
+            raw credit card numbers or banking credentials on its servers.
           </p>
 
           <h2 className="text-base font-semibold text-[#111318] pt-2">4. Data Retention & Deletion</h2>

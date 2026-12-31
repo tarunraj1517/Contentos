@@ -3,31 +3,63 @@ const mongoose = require("mongoose");
 const { requireAdmin } = require("../lib/auth");
 const { normalizePlan } = require("../lib/plans");
 
-function createAdminRouter({ User, Project, JobQueue, Payment, AdminLog }) {
+function createAdminRouter({ User, Project, JobQueue, Payment, AdminLog, ErrorEvent }) {
   const router = express.Router();
   router.use(requireAdmin(User));
 
   // GET /api/admin/overview
   router.get("/overview", async (_req, res, next) => {
     try {
-      const [totalUsers, paidUsers, activeProjects, queueStats, recentLogs, recentPayments] = await Promise.all([
-        User.countDocuments({}),
-        User.countDocuments({ plan: { $in: ["creator", "starter", "pro", "agency"] } }),
-        Project.countDocuments({ deletedAt: null }),
-        JobQueue.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
-        AdminLog.find({}).sort({ createdAt: -1 }).limit(25).lean(),
-        Payment.find({}).sort({ createdAt: -1 }).limit(15).lean(),
-      ]);
+      const [totalUsers, paidUsers, activeProjects, unresolvedErrors, queueStats, recentLogs, recentPayments] =
+        await Promise.all([
+          User.countDocuments({}),
+          User.countDocuments({ plan: { $in: ["creator", "starter", "pro", "agency"] } }),
+          Project.countDocuments({ deletedAt: null }),
+          ErrorEvent ? ErrorEvent.countDocuments({ resolved: false }) : 0,
+          JobQueue.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+          AdminLog.find({}).sort({ createdAt: -1 }).limit(25).lean(),
+          Payment.find({}).sort({ createdAt: -1 }).limit(15).lean(),
+        ]);
 
       return res.json({
         totalUsers,
         paidUsers,
         activeProjects,
+        unresolvedErrors,
         dbState: mongoose.connection.readyState,
         queueStats,
         recentLogs,
         recentPayments,
       });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // GET /api/admin/errors — Full technical error feed (Admin only)
+  router.get("/errors", async (req, res, next) => {
+    try {
+      if (!ErrorEvent) return res.json({ errors: [] });
+      const onlyOpen = req.query?.status === "open";
+      const filter = onlyOpen ? { resolved: false } : {};
+      const errors = await ErrorEvent.find(filter).sort({ createdAt: -1 }).limit(60).lean();
+      return res.json({ errors });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // PATCH /api/admin/errors/:id/resolve — Mark an error event resolved
+  router.patch("/errors/:id/resolve", async (req, res, next) => {
+    try {
+      if (!ErrorEvent) return res.status(404).json({ error: "Error log unavailable." });
+      const updated = await ErrorEvent.findByIdAndUpdate(
+        req.params.id,
+        { $set: { resolved: true, resolvedAt: new Date() } },
+        { new: true }
+      );
+      if (!updated) return res.status(404).json({ error: "Error event not found." });
+      return res.json({ errorEvent: updated });
     } catch (err) {
       return next(err);
     }
@@ -47,7 +79,9 @@ function createAdminRouter({ User, Project, JobQueue, Payment, AdminLog }) {
         : {};
 
       const users = await User.find(filter)
-        .select("email name role plan isSuspended emailVerified processingMinutesUsedMonth clipsUsedMonth createdAt lastActiveAt")
+        .select(
+          "email name role plan isSuspended emailVerified processingMinutesUsedMonth clipsUsedMonth createdAt lastActiveAt"
+        )
         .sort({ createdAt: -1 })
         .limit(100)
         .lean();
@@ -105,10 +139,7 @@ function createAdminRouter({ User, Project, JobQueue, Payment, AdminLog }) {
   // GET /api/admin/jobs — Monitor processing queue
   router.get("/jobs", async (_req, res, next) => {
     try {
-      const jobs = await JobQueue.find({})
-        .sort({ createdAt: -1 })
-        .limit(50)
-        .lean();
+      const jobs = await JobQueue.find({}).sort({ createdAt: -1 }).limit(50).lean();
       return res.json({ jobs });
     } catch (err) {
       return next(err);

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "../../lib/api";
+import { ThemeToggle } from "../../components/ThemeToggle";
 
 const NAV_ITEMS = [
   { label: "Overview", href: "/dashboard" },
@@ -47,7 +48,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen bg-[#0D0F14] text-[#F3F4F6] flex relative">
+    <div className="cos-workspace min-h-screen bg-[#0D0F14] text-[#F3F4F6] flex relative">
       {/* Mobile backdrop when sidebar is open */}
       {open && (
         <div
@@ -66,14 +67,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <Link href="/" className="font-semibold tracking-tight text-sm text-white">
             CONTENTOS
           </Link>
-          <button
-            onClick={() => setOpen(false)}
-            title="Collapse sidebar"
-            aria-label="Collapse sidebar"
-            className="p-1.5 rounded-md text-[#8F98AD] hover:text-white hover:bg-[#1A202E] transition-colors"
-          >
-            <SidebarToggleIcon />
-          </button>
+          <div className="flex items-center gap-1">
+            <ThemeToggle variant="workspace" />
+            <button
+              onClick={() => setOpen(false)}
+              title="Collapse sidebar"
+              aria-label="Collapse sidebar"
+              className="p-1.5 rounded-md text-[#8F98AD] hover:text-white hover:bg-[#1A202E] transition-colors"
+            >
+              <SidebarToggleIcon />
+            </button>
+          </div>
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
@@ -109,16 +113,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         {!open && (
-          <div className="h-12 px-4 border-b border-[#232938] bg-[#11141C] flex items-center gap-3 sticky top-0 z-20">
-            <button
-              onClick={() => setOpen(true)}
-              title="Open sidebar"
-              aria-label="Open sidebar"
-              className="p-1.5 rounded-md text-[#C5CCD9] hover:text-white hover:bg-[#1A202E] transition-colors"
-            >
-              <SidebarToggleIcon />
-            </button>
-            <span className="text-xs font-semibold tracking-tight text-white">CONTENTOS</span>
+          <div className="h-12 px-4 border-b border-[#232938] bg-[#11141C] flex items-center justify-between sticky top-0 z-20">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setOpen(true)}
+                title="Open sidebar"
+                aria-label="Open sidebar"
+                className="p-1.5 rounded-md text-[#C5CCD9] hover:text-white hover:bg-[#1A202E] transition-colors"
+              >
+                <SidebarToggleIcon />
+              </button>
+              <span className="text-xs font-semibold tracking-tight text-white">CONTENTOS</span>
+            </div>
+            <ThemeToggle variant="workspace" />
           </div>
         )}
         {children}

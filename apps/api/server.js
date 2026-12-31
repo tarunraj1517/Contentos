@@ -15,10 +15,12 @@ const Team = require("./models/Team");
 const Payment = require("./models/Payment");
 const Subscription = require("./models/Subscription");
 const AdminLog = require("./models/AdminLog");
+const ErrorEvent = require("./models/ErrorEvent");
 
 const { requireAuth } = require("./lib/auth");
 const { getPlanLimits, normalizePlan } = require("./lib/plans");
 const { reclaimExpiredLeases } = require("./lib/queue");
+const { sanitizeUserError, recordErrorEvent } = require("./lib/errorHandler");
 const { sendOtpEmail } = require("./services/emailService");
 const { getPresignedUploadUrl, getPresignedDownloadUrl } = require("./services/presignService");
 
@@ -80,6 +82,7 @@ app.use(
     User,
     Payment,
     Subscription,
+    ErrorEvent,
   })
 );
 
@@ -97,12 +100,12 @@ app.get("/api/health", (_req, res) => {
 // Core ContentOS Routes
 app.use("/api/auth", createAuthRouter({ User, sendOtpEmail }));
 app.use("/api/projects", createProjectsRouter({ User, Project, ClipJob, JobQueue }));
-app.use("/api/jobs", createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUploadUrl }));
+app.use("/api/jobs", createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPresignedUploadUrl }));
 app.use("/api/clips", createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }));
 app.use("/api/brand-kits", createBrandKitsRouter({ User, BrandKit }));
 app.use("/api/calendar", createCalendarRouter({ User, ScheduledPost }));
-app.use("/api/workspace", createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Team }));
-app.use("/api/admin", createAdminRouter({ User, Project, JobQueue, Payment, AdminLog }));
+app.use("/api/workspace", createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Team, ErrorEvent }));
+app.use("/api/admin", createAdminRouter({ User, Project, JobQueue, Payment, AdminLog, ErrorEvent }));
 
 app.get("/api/overview", requireAuth(User), async (req, res, next) => {
   try {
@@ -149,11 +152,25 @@ app.all("/transcript*", (_req, res) => {
   });
 });
 
-app.use((err, _req, res, _next) => {
-  console.error("[contentos-api]", err.message);
-  return res.status(err.statusCode || 500).json({
-    error: isProd ? "Internal server error." : err.message,
+// Global error handler: log full technical details to Admin ErrorEvent, return clean English message to users
+app.use((err, req, res, _next) => {
+  const statusCode = err.statusCode || 500;
+  const userMessage = sanitizeUserError(err.message, "general");
+  console.error("[contentos-api]", req.method, req.originalUrl, err.message);
+
+  recordErrorEvent({
+    ErrorEvent,
+    source: "api",
+    route: req.originalUrl || "",
+    method: req.method || "",
+    statusCode,
+    userEmail: req.authUser?.email || "",
+    technicalMessage: err.message || "Unhandled API error",
+    userMessage,
+    stack: err.stack || "",
   });
+
+  return res.status(statusCode).json({ error: userMessage });
 });
 
 async function start() {

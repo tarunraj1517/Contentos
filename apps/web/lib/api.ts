@@ -2,19 +2,78 @@ export const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000"
 ).replace(/\/+$/, "");
 
-async function request<T = any>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...init,
+const TECHNICAL_ERROR_RE =
+  /failed to fetch|networkerror|bucket|mongo|econn|etimedout|500|502|503|504|syntaxerror|typeerror|undefined|cors|internal server|razorpay_key|stripe_secret|yt-dlp|ffmpeg/i;
+
+function toFriendlyError(rawMessage: string, status?: number): string {
+  if (status && status >= 500) {
+    return "Something went wrong on our side. Our team has been notified — please try again in a moment.";
+  }
+  if (!rawMessage || TECHNICAL_ERROR_RE.test(rawMessage)) {
+    return "We couldn't complete this action right now. Please check your connection and try again.";
+  }
+  return rawMessage;
+}
+
+function reportClientError(payload: {
+  route: string;
+  method: string;
+  statusCode: number;
+  technicalMessage: string;
+  userMessage: string;
+}) {
+  if (typeof window === "undefined") return;
+  if (payload.route.includes("/report-error")) return;
+  fetch(`${API_BASE}/api/workspace/report-error`, {
+    method: "POST",
     credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init.headers || {}),
-    },
-  });
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  }).catch(() => {});
+}
+
+async function request<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = String(init.method || "GET").toUpperCase();
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...init,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(init.headers || {}),
+      },
+    });
+  } catch (netErr: any) {
+    const userMessage = "Unable to connect right now. Please check your internet connection and try again.";
+    reportClientError({
+      route: path,
+      method,
+      statusCode: 0,
+      technicalMessage: netErr?.message || "Network fetch error",
+      userMessage,
+    });
+    const err = new Error(userMessage) as Error & { status?: number };
+    err.status = 0;
+    throw err;
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data?.error || `Request failed (${res.status})`) as Error & {
+    const rawMsg = String(data?.error || `Request failed (${res.status})`);
+    const userMessage = toFriendlyError(rawMsg, res.status);
+
+    if (res.status >= 500 || TECHNICAL_ERROR_RE.test(rawMsg)) {
+      reportClientError({
+        route: path,
+        method,
+        statusCode: res.status,
+        technicalMessage: rawMsg,
+        userMessage,
+      });
+    }
+
+    const err = new Error(userMessage) as Error & {
       status?: number;
       code?: string;
     };
@@ -138,6 +197,10 @@ export const api = {
   },
   admin: {
     overview: () => request<any>("/api/admin/overview"),
+    errors: (onlyOpen = false) =>
+      request<{ errors: any[] }>(`/api/admin/errors${onlyOpen ? "?status=open" : ""}`),
+    resolveError: (id: string) =>
+      request<{ errorEvent: any }>(`/api/admin/errors/${id}/resolve`, { method: "PATCH" }),
     users: (q?: string) => request<{ users: any[] }>(`/api/admin/users${q ? `?q=${encodeURIComponent(q)}` : ""}`),
     updateUser: (id: string, body: { plan?: string; isSuspended?: boolean }) =>
       request<{ user: any }>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),

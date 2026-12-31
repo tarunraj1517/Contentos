@@ -1,6 +1,7 @@
 const express = require("express");
 const { requireAuth, requireInternalWorker } = require("../lib/auth");
 const { getPlanLimits } = require("../lib/plans");
+const { sanitizeUserError, recordErrorEvent } = require("../lib/errorHandler");
 const {
   enqueueJob,
   claimNextJob,
@@ -9,7 +10,7 @@ const {
   failJob,
 } = require("../lib/queue");
 
-function createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUploadUrl }) {
+function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPresignedUploadUrl }) {
   const router = express.Router();
 
   // POST /api/jobs/presign-upload — Server-side plan limit check + S3 signed upload URL
@@ -20,14 +21,14 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUpload
       const maxBytes = limits.maxUploadMb * 1024 * 1024;
 
       if (!filename || !contentType || !Number.isFinite(Number(fileSizeBytes))) {
-        return res.status(400).json({ error: "filename, contentType, and fileSizeBytes are required." });
+        return res.status(400).json({ error: "Please select a valid video file to upload." });
       }
       if (!String(contentType).startsWith("video/")) {
         return res.status(400).json({ error: "Only video files are supported for project uploads." });
       }
       if (Number(fileSizeBytes) > maxBytes) {
         return res.status(413).json({
-          error: `File exceeds your ${limits.label} plan upload limit of ${limits.maxUploadMb} MB.`,
+          error: `This file exceeds your ${limits.label} plan upload limit of ${limits.maxUploadMb} MB.`,
         });
       }
 
@@ -36,9 +37,10 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUpload
 
       const safeName = String(filename).replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 120);
       const s3Key = `uploads/${req.authUser._id}/${project._id}/${Date.now()}_${safeName}`;
-      const uploadUrl = typeof getPresignedUploadUrl === "function"
-        ? await getPresignedUploadUrl({ key: s3Key, contentType, maxBytes })
-        : null;
+      const uploadUrl =
+        typeof getPresignedUploadUrl === "function"
+          ? await getPresignedUploadUrl({ key: s3Key, contentType, maxBytes })
+          : null;
 
       project.status = "uploading";
       project.source.type = "upload";
@@ -60,7 +62,7 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUpload
       const { projectId, type, payload = {}, idempotencyKey } = req.body || {};
       const allowedTypes = ["ai_detect_clips", "render_clips", "edit_clip", "auto_captions"];
       if (!allowedTypes.includes(type)) {
-        return res.status(400).json({ error: `Unsupported job type: ${type}` });
+        return res.status(400).json({ error: "This action is not supported. Please refresh and try again." });
       }
 
       const project = await Project.findOne({ _id: projectId, userId: req.authUser._id, deletedAt: null });
@@ -69,7 +71,7 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUpload
       const limits = getPlanLimits(req.authUser.plan);
       if ((req.authUser.processingMinutesUsedMonth || 0) >= limits.monthlyProcessingMin) {
         return res.status(402).json({
-          error: `Monthly processing limit (${limits.monthlyProcessingMin} min) reached on ${limits.label} plan.`,
+          error: `You have reached your monthly limit of ${limits.monthlyProcessingMin} processing minutes on the ${limits.label} plan.`,
         });
       }
 
@@ -94,16 +96,25 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUpload
 
       return res.status(deduplicated ? 200 : 202).json({ job, deduplicated });
     } catch (err) {
-      if (err.statusCode) return res.status(err.statusCode).json({ error: err.message, code: err.code });
+      if (err.statusCode) {
+        return res.status(err.statusCode).json({ error: sanitizeUserError(err.message, "job"), code: err.code });
+      }
       return next(err);
     }
   });
 
-  // GET /api/jobs/:jobId — Live job status for Creator Dashboard
+  // GET /api/jobs/:jobId — Live job status for Creator Dashboard (sanitized for non-admins)
   router.get("/:jobId", requireAuth(User), async (req, res, next) => {
     try {
       const job = await JobQueue.findOne({ jobId: req.params.jobId, userId: req.authUser._id }).lean();
       if (!job) return res.status(404).json({ error: "Job not found." });
+
+      const isAdmin = req.authUser.role === "admin";
+      if (!isAdmin) {
+        if (job.error) job.error = sanitizeUserError(job.error, "job");
+        if (job.lastError) job.lastError = sanitizeUserError(job.lastError, "job");
+      }
+
       return res.json({ job });
     } catch (err) {
       return next(err);
@@ -157,7 +168,6 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUpload
       });
       if (!job) return res.status(404).json({ error: "Active job lease not found." });
 
-      // Persist rendered clips into ClipJob so My Clips populates immediately
       let savedClipJobId = null;
       const renderedClips = Array.isArray(result.clips) ? result.clips : [];
       if (ClipJob && renderedClips.length > 0) {
@@ -216,6 +226,17 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUpload
         errorMessage,
       });
       if (!job) return res.status(404).json({ error: "Active job lease not found." });
+
+      await recordErrorEvent({
+        ErrorEvent,
+        source: "worker",
+        route: `/api/jobs/worker/${req.params.jobId}/fail`,
+        method: "POST",
+        statusCode: 500,
+        userEmail: job.userEmail || "",
+        technicalMessage: String(errorMessage || "Worker processing failed"),
+        userMessage: sanitizeUserError(errorMessage, "job"),
+      });
 
       if (job.status === "failed" && job.projectId) {
         await Project.updateOne({ _id: job.projectId }, { $set: { status: "failed" } });

@@ -6,17 +6,22 @@ const PLANS = [
   {
     id: "free",
     name: "Free",
-    tagline: "Test the AI clipping workflow",
-    features: ["30 processing min / month", "720p export with ContentOS watermark", "2 GB storage", "1 concurrent job"],
+    tagline: "Explore the AI clipping workflow",
+    features: [
+      "30 processing minutes / month",
+      "720p export with subtle ContentOS mark",
+      "2 GB workspace storage",
+      "1 concurrent render job",
+    ],
   },
   {
     id: "creator",
     name: "Creator",
     tagline: "Solo creators publishing daily shorts",
     features: [
-      "180 processing min / month",
+      "180 processing minutes / month",
       "1080p clean export (zero watermark)",
-      "20 GB storage • 2 concurrent jobs",
+      "20 GB storage · 2 concurrent jobs",
       "Brand Studio & Content Calendar",
     ],
   },
@@ -25,9 +30,9 @@ const PLANS = [
     name: "Pro",
     tagline: "Active channels & production teams",
     features: [
-      "600 processing min / month",
+      "600 processing minutes / month",
       "1080p clean export (zero watermark)",
-      "100 GB storage • 4 concurrent jobs",
+      "100 GB storage · 4 concurrent jobs",
       "3 Team Workspace seats",
     ],
   },
@@ -36,9 +41,9 @@ const PLANS = [
     name: "Agency",
     tagline: "Multi-channel agencies & studios",
     features: [
-      "2,000 processing min / month",
+      "2,000 processing minutes / month",
       "1080p priority queue (zero watermark)",
-      "500 GB storage • 8 concurrent jobs",
+      "500 GB storage · 8 concurrent jobs",
       "15 Team Workspace seats",
     ],
   },
@@ -68,7 +73,7 @@ export default function BillingPage() {
         setSummary(res);
         if (res?.currencyPreference === "USD") setCurrency("USD");
       })
-      .catch((err) => setError(err.message || "Failed to load billing summary."))
+      .catch((err) => setError(err.message || "Unable to load your subscription details right now."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -83,23 +88,17 @@ export default function BillingPage() {
         window.location.href = res.checkoutUrl;
         return;
       }
-      if (res.provider === "razorpay") {
-        if (res.configured && res.keyId) {
-          setNotice(
-            `Razorpay order ${res.order?.id} ready (${formatPrice(res.quote?.amountSmallestUnit, "INR")}). Complete payment in Razorpay checkout.`
-          );
-        } else {
-          setNotice(
-            `Checkout quote verified (${formatPrice(res.quote?.amountSmallestUnit, "INR")} via Razorpay). Add RAZORPAY_KEY_ID & RAZORPAY_KEY_SECRET on Render to activate live capture.`
-          );
-        }
+      if (res.configured && res.provider === "razorpay" && res.keyId) {
+        setNotice(
+          `Your checkout session (${formatPrice(res.quote?.amountSmallestUnit, "INR")}) is ready. Complete payment to activate your plan immediately.`
+        );
       } else {
         setNotice(
-          `Stripe checkout quote verified (${formatPrice(res.quote?.amountSmallestUnit, "USD")}). Add STRIPE_SECRET_KEY on Render to activate live redirect.`
+          "Online checkout is currently being finalized for this region. Please try again shortly or reach out via Contact Support for instant activation."
         );
       }
     } catch (err: any) {
-      setError(err.message || "Checkout initialization failed.");
+      setError(err.message || "Unable to start checkout right now. Please try again in a moment.");
     } finally {
       setBusyPlan("");
     }
@@ -115,38 +114,57 @@ export default function BillingPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-white">Subscription & Usage</h1>
           <p className="text-sm text-[#8F98AD] mt-1">
-            Transparent monthly limits with India (Razorpay INR) and International (Stripe USD) billing.
+            Manage your monthly processing quota and upgrade whenever your channel grows.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-md bg-[#141821] border border-[#232938] p-1 text-xs">
+          {/* Sleek Symbol-Only Currency Toggle */}
+          <div
+            role="group"
+            aria-label="Currency selector"
+            className="inline-flex rounded-full bg-[#141821] border border-[#232938] p-1 text-sm font-medium"
+          >
             <button
+              type="button"
               onClick={() => setCurrency("INR")}
-              className={`px-3 py-1 rounded ${currency === "INR" ? "bg-[#1D4ED8] text-white" : "text-[#8F98AD]"}`}
+              aria-label="Switch currency to INR"
+              className={`w-9 h-7 rounded-full flex items-center justify-center transition-colors ${
+                currency === "INR" ? "bg-[#1D4ED8] text-white cos-keep-white" : "text-[#8F98AD] hover:text-white"
+              }`}
             >
-              India (INR)
+              ₹
             </button>
             <button
+              type="button"
               onClick={() => setCurrency("USD")}
-              className={`px-3 py-1 rounded ${currency === "USD" ? "bg-[#1D4ED8] text-white" : "text-[#8F98AD]"}`}
+              aria-label="Switch currency to USD"
+              className={`w-9 h-7 rounded-full flex items-center justify-center transition-colors ${
+                currency === "USD" ? "bg-[#1D4ED8] text-white cos-keep-white" : "text-[#8F98AD] hover:text-white"
+              }`}
             >
-              Global (USD)
+              $
             </button>
           </div>
 
-          <div className="inline-flex rounded-md bg-[#141821] border border-[#232938] p-1 text-xs">
+          <div className="inline-flex rounded-full bg-[#141821] border border-[#232938] p-1 text-xs">
             <button
+              type="button"
               onClick={() => setCycle("monthly")}
-              className={`px-3 py-1 rounded ${cycle === "monthly" ? "bg-[#232938] text-white" : "text-[#8F98AD]"}`}
+              className={`px-3 py-1 rounded-full transition-colors ${
+                cycle === "monthly" ? "bg-[#232938] text-white" : "text-[#8F98AD]"
+              }`}
             >
               Monthly
             </button>
             <button
+              type="button"
               onClick={() => setCycle("yearly")}
-              className={`px-3 py-1 rounded ${cycle === "yearly" ? "bg-[#232938] text-white" : "text-[#8F98AD]"}`}
+              className={`px-3 py-1 rounded-full transition-colors ${
+                cycle === "yearly" ? "bg-[#232938] text-white" : "text-[#8F98AD]"
+              }`}
             >
-              Yearly (Save 20%)
+              Yearly (-20%)
             </button>
           </div>
         </div>
@@ -171,7 +189,7 @@ export default function BillingPage() {
               <p className="text-xs uppercase tracking-wider text-[#8F98AD]">Active Plan</p>
               <p className="text-2xl font-semibold text-white mt-1 capitalize">{summary?.plan || "free"}</p>
               <p className="text-xs text-[#8F98AD] mt-1">
-                {summary?.limits?.watermark ? "Includes ContentOS watermark" : "Zero watermark • 1080p clean exports"}
+                {summary?.limits?.watermark ? "Includes subtle ContentOS mark" : "Zero watermark · 1080p clean exports"}
               </p>
             </div>
 
@@ -201,9 +219,7 @@ export default function BillingPage() {
                 <div
                   key={p.id}
                   className={`p-5 rounded-xl border flex flex-col justify-between ${
-                    isCurrent
-                      ? "bg-[#141821] border-[#1D4ED8]"
-                      : "bg-[#141821] border-[#232938]"
+                    isCurrent ? "bg-[#141821] border-[#1D4ED8]" : "bg-[#141821] border-[#232938]"
                   }`}
                 >
                   <div>
@@ -237,16 +253,16 @@ export default function BillingPage() {
                     className={`mt-6 w-full py-2 rounded-md text-xs font-medium transition-colors ${
                       isCurrent || p.id === "free"
                         ? "bg-[#0D0F14] border border-[#232938] text-[#8F98AD] cursor-default"
-                        : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
+                        : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cos-keep-white"
                     }`}
                   >
                     {isCurrent
                       ? "Active Plan"
                       : p.id === "free"
-                      ? "Default Tier"
+                      ? "Included"
                       : busyPlan === p.id
                       ? "Starting Checkout..."
-                      : `Upgrade via ${currency === "INR" ? "Razorpay" : "Stripe"}`}
+                      : `Upgrade to ${p.name}`}
                   </button>
                 </div>
               );

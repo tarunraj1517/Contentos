@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { ThemeToggle } from "../../components/ThemeToggle";
 
 export default function ContactPage() {
   const [name, setName] = useState("");
@@ -16,15 +17,18 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F9F8F6] text-[#111318]">
+    <div className="cos-public min-h-screen bg-[#F9F8F6] text-[#111318]">
       <header className="border-b border-[#E4E2DC] bg-[#F9F8F6]">
         <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="font-semibold tracking-tight text-lg">
+          <Link href="/" className="font-semibold tracking-tight text-lg text-[#111318]">
             ContentOS
           </Link>
-          <Link href="/dashboard" className="text-sm text-[#1D4ED8] hover:underline">
-            Open Workspace
-          </Link>
+          <div className="flex items-center gap-3">
+            <ThemeToggle variant="public" />
+            <Link href="/dashboard" className="text-sm text-[#1D4ED8] hover:underline">
+              Open Workspace
+            </Link>
+          </div>
         </div>
       </header>
 
@@ -32,7 +36,7 @@ export default function ContactPage() {
         <div className="md:col-span-2 space-y-4">
           <p className="text-xs font-mono uppercase tracking-widest text-[#1D4ED8]">Support</p>
           <h1
-            className="text-4xl tracking-tight"
+            className="text-4xl tracking-tight text-[#111318]"
             style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
           >
             Contact ContentOS
@@ -43,8 +47,7 @@ export default function ContactPage() {
           </p>
           <div className="pt-4 border-t border-[#E4E2DC] space-y-2 text-xs text-[#525866]">
             <p>
-              <span className="font-medium text-[#111318]">Billing & Plans:</span> India (Razorpay INR) & Global
-              (Stripe USD)
+              <span className="font-medium text-[#111318]">Billing & Plans:</span> ₹ (Razorpay) & $ (Stripe)
             </p>
             <p>
               <span className="font-medium text-[#111318]">Legal:</span>{" "}
@@ -63,7 +66,7 @@ export default function ContactPage() {
           {submitted ? (
             <div className="p-6 rounded-xl bg-white border border-[#E4E2DC] space-y-3">
               <p className="text-xs font-mono uppercase tracking-wider text-emerald-700">Message Received</p>
-              <h2 className="text-lg font-semibold">Thanks for reaching out, {name || "Creator"}.</h2>
+              <h2 className="text-lg font-semibold text-[#111318]">Thanks for reaching out, {name || "Creator"}.</h2>
               <p className="text-sm text-[#525866]">
                 We have logged your {topic.toLowerCase()} inquiry for <span className="text-[#111318]">{email}</span>.
               </p>
@@ -85,7 +88,7 @@ export default function ContactPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
-                  placeholder="Tarun"
+                  placeholder="Alex"
                   className="w-full px-3 py-2 rounded-md border border-[#D4D1C9] text-sm focus:outline-none focus:border-[#1D4ED8]"
                 />
               </div>
@@ -130,7 +133,7 @@ export default function ContactPage() {
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-md bg-[#111318] hover:bg-[#232938] text-white text-sm font-medium transition-colors"
+                className="cos-primary-btn w-full py-2.5 rounded-md bg-[#111318] hover:bg-[#232938] text-white text-sm font-medium transition-colors"
               >
                 Send Message
               </button>

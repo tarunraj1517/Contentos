@@ -1,10 +1,29 @@
 const express = require("express");
 const { requireAuth } = require("../lib/auth");
 const { getPlanLimits, hasFeature, normalizePlan } = require("../lib/plans");
+const { recordErrorEvent } = require("../lib/errorHandler");
 
-function createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Team }) {
+function createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Team, ErrorEvent }) {
   const router = express.Router();
   router.use(requireAuth(User));
+
+  // POST /api/workspace/report-error — Silent client error telemetry routed to Admin Error Monitor
+  router.post("/report-error", async (req, res) => {
+    const technicalMessage = String(req.body?.technicalMessage || "Client error").slice(0, 2000);
+    const route = String(req.body?.route || "").slice(0, 200);
+    const statusCode = Number(req.body?.statusCode || 500);
+    await recordErrorEvent({
+      ErrorEvent,
+      source: "client",
+      route,
+      method: String(req.body?.method || "CLIENT"),
+      statusCode,
+      userEmail: req.authUser?.email || "",
+      technicalMessage,
+      userMessage: String(req.body?.userMessage || ""),
+    });
+    return res.json({ ok: true });
+  });
 
   // GET /api/workspace/analytics — Creator production metrics from live DB
   router.get("/analytics", async (req, res, next) => {
@@ -121,18 +140,24 @@ function createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Tea
   router.post("/platform-captions", async (req, res) => {
     const title = String(req.body?.title || "").trim() || "Creator Short";
     const hook = String(req.body?.hook || "").trim();
-    const tone = String(req.body?.tone || "Hinglish");
+    const tone = String(req.body?.tone || "English");
 
     const baseLine = hook || title;
     return res.json({
-      instagram: `${baseLine}\n\nPoora breakdown dekho aur save kar lo baad ke liye.\n\nComment "NEXT" agar part 2 chahiye.\n\n#contentcreator #reelsindia #shorts #videoediting #contentos`,
+      instagram:
+        tone === "Hinglish"
+          ? `${baseLine}\n\nPoora breakdown dekho aur save kar lo baad ke liye.\n\nComment "NEXT" agar part 2 chahiye.\n\n#contentcreator #reelsindia #shorts #videoediting #contentos`
+          : `${baseLine}\n\nWatch the full breakdown and save this for later.\n\nComment "NEXT" if you want part 2.\n\n#contentcreator #reels #shorts #videoediting #contentos`,
       youtubeShorts: {
         title: `${title.slice(0, 85)} #shorts`,
-        description: `${baseLine}\n\nSubscribe for daily creator breakdowns & editing workflows.\n#shorts #youtubeshorts #creators`,
+        description: `${baseLine}\n\nSubscribe for daily creator breakdowns and editing workflows.\n#shorts #youtubeshorts #creators`,
       },
-      tiktok: `${baseLine} — wait till the end. #fyp #creator #shortform`,
-      hashtags: ["#reelsindia", "#youtubeshorts", "#contentcreator", "#shortform", "#editingworkflow"],
-      cta: tone === "English" ? "Save this clip and comment PART 2 below." : "Is clip ko save karo aur comment mein PART 2 likho.",
+      tiktok: `${baseLine} — watch till the end. #fyp #creator #shortform`,
+      hashtags: ["#reels", "#youtubeshorts", "#contentcreator", "#shortform", "#editingworkflow"],
+      cta:
+        tone === "Hinglish"
+          ? "Is clip ko save karo aur comment mein PART 2 likho."
+          : "Save this clip and comment PART 2 below.",
     });
   });
 
@@ -161,11 +186,11 @@ function createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Tea
     try {
       const plan = normalizePlan(req.authUser.plan);
       if (!hasFeature(plan, "team")) {
-        return res.status(403).json({ error: "Team & Workspace seats require Pro or Agency plan." });
+        return res.status(403).json({ error: "Team seats are available on the Pro and Agency plans." });
       }
       const email = String(req.body?.email || "").trim().toLowerCase();
       const role = ["admin", "editor", "viewer"].includes(req.body?.role) ? req.body.role : "editor";
-      if (!email || !email.includes("@")) return res.status(400).json({ error: "Valid member email is required." });
+      if (!email || !email.includes("@")) return res.status(400).json({ error: "Please enter a valid email address." });
 
       let team = await Team.findOne({ ownerEmail: req.authUser.email });
       if (!team) {

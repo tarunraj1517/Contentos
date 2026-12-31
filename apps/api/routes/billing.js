@@ -1,6 +1,7 @@
 const express = require("express");
 const { requireAuth } = require("../lib/auth");
 const { getPlanLimits, normalizePlan, PLAN_LIMITS } = require("../lib/plans");
+const { sanitizeUserError, recordErrorEvent } = require("../lib/errorHandler");
 const {
   PLAN_CATALOG,
   resolveGateway,
@@ -10,7 +11,7 @@ const {
   computeDeterministicExpiry,
 } = require("../lib/billing");
 
-function createBillingRouter({ User, Payment, Subscription, createRazorpayOrder, createStripeSession }) {
+function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRazorpayOrder, createStripeSession }) {
   const router = express.Router();
 
   // GET /api/billing/summary — Current plan, usage, catalog, and payment history
@@ -57,6 +58,19 @@ function createBillingRouter({ User, Payment, Subscription, createRazorpayOrder,
       const quote = getServerPrice({ plan, billingCycle, currency: gateway.currency });
 
       if (gateway.provider === "razorpay") {
+        const configured = Boolean(process.env.RAZORPAY_KEY_ID);
+        if (!configured) {
+          await recordErrorEvent({
+            ErrorEvent,
+            source: "billing",
+            route: "/api/billing/checkout",
+            method: "POST",
+            statusCode: 503,
+            userEmail: req.authUser.email,
+            technicalMessage: "RAZORPAY_KEY_ID is not configured on Render for INR checkout.",
+            userMessage: "Online checkout is temporarily unavailable. Please try again shortly.",
+          });
+        }
         const order =
           typeof createRazorpayOrder === "function"
             ? await createRazorpayOrder({ user: req.authUser, quote })
@@ -67,7 +81,21 @@ function createBillingRouter({ User, Payment, Subscription, createRazorpayOrder,
           order,
           quote,
           keyId: process.env.RAZORPAY_KEY_ID || "",
-          configured: Boolean(process.env.RAZORPAY_KEY_ID),
+          configured,
+        });
+      }
+
+      const configured = Boolean(process.env.STRIPE_SECRET_KEY);
+      if (!configured) {
+        await recordErrorEvent({
+          ErrorEvent,
+          source: "billing",
+          route: "/api/billing/checkout",
+          method: "POST",
+          statusCode: 503,
+          userEmail: req.authUser.email,
+          technicalMessage: "STRIPE_SECRET_KEY is not configured on Render for USD checkout.",
+          userMessage: "Online checkout is temporarily unavailable. Please try again shortly.",
         });
       }
 
@@ -81,10 +109,21 @@ function createBillingRouter({ User, Payment, Subscription, createRazorpayOrder,
         sessionId: session.id,
         checkoutUrl: session.url,
         quote,
-        configured: Boolean(process.env.STRIPE_SECRET_KEY),
+        configured,
       });
     } catch (err) {
-      return res.status(400).json({ error: err.message });
+      const userMsg = sanitizeUserError(err.message, "billing");
+      await recordErrorEvent({
+        ErrorEvent,
+        source: "billing",
+        route: "/api/billing/checkout",
+        method: "POST",
+        statusCode: 400,
+        userEmail: req.authUser?.email || "",
+        technicalMessage: err.message,
+        userMessage: userMsg,
+      });
+      return res.status(400).json({ error: userMsg });
     }
   });
 
@@ -93,7 +132,7 @@ function createBillingRouter({ User, Payment, Subscription, createRazorpayOrder,
     try {
       const sig = req.headers["x-razorpay-signature"];
       const ok = verifyRazorpayWebhookSignature(req.body, sig, process.env.RAZORPAY_WEBHOOK_SECRET);
-      if (!ok) return res.status(401).json({ error: "Invalid Razorpay signature." });
+      if (!ok) return res.status(401).json({ error: "Invalid signature." });
 
       const event = JSON.parse(req.body.toString("utf8"));
       if (event.event === "payment.captured") {
@@ -145,7 +184,7 @@ function createBillingRouter({ User, Payment, Subscription, createRazorpayOrder,
     try {
       const sig = req.headers["stripe-signature"];
       const ok = verifyStripeWebhookSignature(req.body, sig, process.env.STRIPE_WEBHOOK_SECRET);
-      if (!ok) return res.status(401).json({ error: "Invalid Stripe signature." });
+      if (!ok) return res.status(401).json({ error: "Invalid signature." });
 
       const event = JSON.parse(req.body.toString("utf8"));
       if (event.type === "checkout.session.completed") {
