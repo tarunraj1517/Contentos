@@ -1,6 +1,8 @@
 const express = require("express");
 const { requireAuth } = require("../lib/auth");
+const { getPlanLimits, normalizePlan, PLAN_LIMITS } = require("../lib/plans");
 const {
+  PLAN_CATALOG,
   resolveGateway,
   getServerPrice,
   verifyRazorpayWebhookSignature,
@@ -11,8 +13,40 @@ const {
 function createBillingRouter({ User, Payment, Subscription, createRazorpayOrder, createStripeSession }) {
   const router = express.Router();
 
+  // GET /api/billing/summary — Current plan, usage, catalog, and payment history
+  router.get("/summary", requireAuth(User), async (req, res, next) => {
+    try {
+      const user = req.authUser;
+      const plan = normalizePlan(user.plan);
+      const limits = getPlanLimits(plan);
+      const payments = await Payment.find({ userEmail: user.email })
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .lean();
+
+      return res.json({
+        plan,
+        limits,
+        billingCycle: user.billingCycle || "monthly",
+        billingProvider: user.billingProvider || null,
+        planExpiresAt: user.planExpiresAt || null,
+        currencyPreference: user.currencyPreference || "INR",
+        usage: {
+          processingMinutesUsedMonth: user.processingMinutesUsedMonth || 0,
+          clipsUsedMonth: user.clipsUsedMonth || 0,
+          storageBytesUsed: user.storageBytesUsed || 0,
+        },
+        catalog: PLAN_CATALOG,
+        planLimits: PLAN_LIMITS,
+        payments,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   // POST /api/billing/checkout — Unified India (Razorpay) + International (Stripe) checkout
-  router.post("/checkout", requireAuth(User), async (req, res, next) => {
+  router.post("/checkout", express.json({ limit: "1mb" }), requireAuth(User), async (req, res) => {
     try {
       const { plan, billingCycle = "monthly", currency, countryCode } = req.body || {};
       const gateway = resolveGateway({
@@ -23,27 +57,31 @@ function createBillingRouter({ User, Payment, Subscription, createRazorpayOrder,
       const quote = getServerPrice({ plan, billingCycle, currency: gateway.currency });
 
       if (gateway.provider === "razorpay") {
-        const order = typeof createRazorpayOrder === "function"
-          ? await createRazorpayOrder({ user: req.authUser, quote })
-          : { id: `order_stub_${Date.now()}`, amount: quote.amountSmallestUnit, currency: quote.currency };
+        const order =
+          typeof createRazorpayOrder === "function"
+            ? await createRazorpayOrder({ user: req.authUser, quote })
+            : { id: `order_stub_${Date.now()}`, amount: quote.amountSmallestUnit, currency: quote.currency };
 
         return res.json({
           provider: "razorpay",
           order,
           quote,
           keyId: process.env.RAZORPAY_KEY_ID || "",
+          configured: Boolean(process.env.RAZORPAY_KEY_ID),
         });
       }
 
-      const session = typeof createStripeSession === "function"
-        ? await createStripeSession({ user: req.authUser, quote })
-        : { id: `cs_stub_${Date.now()}`, url: "" };
+      const session =
+        typeof createStripeSession === "function"
+          ? await createStripeSession({ user: req.authUser, quote })
+          : { id: `cs_stub_${Date.now()}`, url: "" };
 
       return res.json({
         provider: "stripe",
         sessionId: session.id,
         checkoutUrl: session.url,
         quote,
+        configured: Boolean(process.env.STRIPE_SECRET_KEY),
       });
     } catch (err) {
       return res.status(400).json({ error: err.message });

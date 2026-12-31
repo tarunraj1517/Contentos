@@ -1,0 +1,147 @@
+const express = require("express");
+const mongoose = require("mongoose");
+const { requireAdmin } = require("../lib/auth");
+const { normalizePlan } = require("../lib/plans");
+
+function createAdminRouter({ User, Project, JobQueue, Payment, AdminLog }) {
+  const router = express.Router();
+  router.use(requireAdmin(User));
+
+  // GET /api/admin/overview
+  router.get("/overview", async (_req, res, next) => {
+    try {
+      const [totalUsers, paidUsers, activeProjects, queueStats, recentLogs, recentPayments] = await Promise.all([
+        User.countDocuments({}),
+        User.countDocuments({ plan: { $in: ["creator", "starter", "pro", "agency"] } }),
+        Project.countDocuments({ deletedAt: null }),
+        JobQueue.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+        AdminLog.find({}).sort({ createdAt: -1 }).limit(25).lean(),
+        Payment.find({}).sort({ createdAt: -1 }).limit(15).lean(),
+      ]);
+
+      return res.json({
+        totalUsers,
+        paidUsers,
+        activeProjects,
+        dbState: mongoose.connection.readyState,
+        queueStats,
+        recentLogs,
+        recentPayments,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // GET /api/admin/users
+  router.get("/users", async (req, res, next) => {
+    try {
+      const q = String(req.query?.q || "").trim();
+      const filter = q
+        ? {
+            $or: [
+              { email: { $regex: q, $options: "i" } },
+              { name: { $regex: q, $options: "i" } },
+            ],
+          }
+        : {};
+
+      const users = await User.find(filter)
+        .select("email name role plan isSuspended emailVerified processingMinutesUsedMonth clipsUsedMonth createdAt lastActiveAt")
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean();
+
+      return res.json({ users });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // PATCH /api/admin/users/:id — Change plan or suspend/unsuspend with AdminLog audit trail
+  router.patch("/users/:id", async (req, res, next) => {
+    try {
+      const target = await User.findById(req.params.id);
+      if (!target) return res.status(404).json({ error: "User not found." });
+
+      const changes = [];
+      if (typeof req.body?.plan === "string") {
+        const nextPlan = normalizePlan(req.body.plan);
+        if (nextPlan !== target.plan) {
+          changes.push(`plan:${target.plan}->${nextPlan}`);
+          target.plan = nextPlan;
+        }
+      }
+      if (typeof req.body?.isSuspended === "boolean" && req.body.isSuspended !== Boolean(target.isSuspended)) {
+        changes.push(`suspended:${Boolean(target.isSuspended)}->${req.body.isSuspended}`);
+        target.isSuspended = req.body.isSuspended;
+      }
+
+      if (changes.length > 0) {
+        await target.save();
+        await AdminLog.create({
+          adminEmail: req.authUser.email,
+          action: "update_user",
+          targetEmail: target.email,
+          details: changes.join(", "),
+        }).catch(() => {});
+      }
+
+      return res.json({
+        user: {
+          _id: target._id,
+          email: target.email,
+          name: target.name,
+          role: target.role,
+          plan: target.plan,
+          isSuspended: Boolean(target.isSuspended),
+        },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // GET /api/admin/jobs — Monitor processing queue
+  router.get("/jobs", async (_req, res, next) => {
+    try {
+      const jobs = await JobQueue.find({})
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean();
+      return res.json({ jobs });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // POST /api/admin/jobs/:id/retry — Re-queue a failed job
+  router.post("/jobs/:id/retry", async (req, res, next) => {
+    try {
+      const job = await JobQueue.findById(req.params.id);
+      if (!job) return res.status(404).json({ error: "Job not found." });
+
+      job.status = "pending";
+      job.error = "";
+      job.attempts = 0;
+      job.leaseExpiresAt = null;
+      job.workerId = null;
+      await job.save();
+
+      await AdminLog.create({
+        adminEmail: req.authUser.email,
+        action: "retry_job",
+        targetEmail: job.userEmail || "",
+        details: `jobId:${job.jobId || job._id}`,
+      }).catch(() => {});
+
+      return res.json({ job });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  return router;
+}
+
+module.exports = createAdminRouter;

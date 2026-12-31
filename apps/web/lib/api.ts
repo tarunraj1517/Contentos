@@ -34,6 +34,13 @@ export const api = {
       request<{ user: any }>("/api/auth/verify-otp", { method: "POST", body: JSON.stringify(body) }),
     login: (body: { email: string; password: string }) =>
       request<{ user: any }>("/api/auth/login", { method: "POST", body: JSON.stringify(body) }),
+    updateProfile: (body: { name?: string; currencyPreference?: "INR" | "USD" }) =>
+      request<{ user: any }>("/api/auth/profile", { method: "PATCH", body: JSON.stringify(body) }),
+    changePassword: (body: { currentPassword: string; newPassword: string }) =>
+      request<{ ok: boolean; message: string }>("/api/auth/change-password", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
     logout: () => request("/api/auth/logout", { method: "POST" }),
   },
   overview: {
@@ -123,5 +130,18 @@ export const api = {
     team: () => request<any>("/api/workspace/team"),
     inviteMember: (body: { email: string; role: string }) =>
       request<any>("/api/workspace/team/invite", { method: "POST", body: JSON.stringify(body) }),
+  },
+  billing: {
+    summary: () => request<any>("/api/billing/summary"),
+    checkout: (body: { plan: string; billingCycle: "monthly" | "yearly"; currency: "INR" | "USD" }) =>
+      request<any>("/api/billing/checkout", { method: "POST", body: JSON.stringify(body) }),
+  },
+  admin: {
+    overview: () => request<any>("/api/admin/overview"),
+    users: (q?: string) => request<{ users: any[] }>(`/api/admin/users${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+    updateUser: (id: string, body: { plan?: string; isSuspended?: boolean }) =>
+      request<{ user: any }>(`/api/admin/users/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    jobs: () => request<{ jobs: any[] }>("/api/admin/jobs"),
+    retryJob: (id: string) => request<{ job: any }>(`/api/admin/jobs/${id}/retry`, { method: "POST" }),
   },
 };

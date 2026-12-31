@@ -183,6 +183,53 @@ function createAuthRouter({ User, sendOtpEmail }) {
     return res.json({ user: serializeUser(req.authUser) });
   });
 
+  // PATCH /api/auth/profile — Update display name and preferred billing currency
+  router.patch("/profile", requireAuth(User), async (req, res, next) => {
+    try {
+      const user = req.authUser;
+      if (typeof req.body?.name === "string") {
+        const cleanName = req.body.name.trim();
+        if (cleanName.length < 2) {
+          return res.status(400).json({ error: "Name must be at least 2 characters." });
+        }
+        user.name = cleanName.slice(0, 80);
+      }
+      if (req.body?.currencyPreference === "INR" || req.body?.currencyPreference === "USD") {
+        user.currencyPreference = req.body.currencyPreference;
+      }
+      await user.save();
+      return res.json({ user: serializeUser(user) });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
+  // POST /api/auth/change-password — Scrypt-verified password update
+  router.post("/change-password", requireAuth(User), async (req, res, next) => {
+    try {
+      const currentPassword = String(req.body?.currentPassword || "");
+      const newPassword = String(req.body?.newPassword || "");
+      if (newPassword.length < 8) {
+        return res.status(400).json({ error: "New password must be at least 8 characters." });
+      }
+
+      const user = await User.findById(req.authUser._id).select("+passwordHash");
+      if (!user) return res.status(404).json({ error: "Account not found." });
+
+      if (user.passwordHash && !verifyPassword(currentPassword, user.passwordHash)) {
+        return res.status(401).json({ error: "Current password is incorrect." });
+      }
+
+      user.passwordHash = hashPassword(newPassword);
+      user.authProviders = Array.from(new Set([...(user.authProviders || []), "password"]));
+      await user.save();
+
+      return res.json({ ok: true, message: "Password updated successfully." });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   // POST /api/auth/logout
   router.post("/logout", (req, res) => {
     if (!req.session) return res.json({ ok: true });

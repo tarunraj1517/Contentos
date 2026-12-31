@@ -16,7 +16,7 @@ const Payment = require("./models/Payment");
 const Subscription = require("./models/Subscription");
 const AdminLog = require("./models/AdminLog");
 
-const { requireAuth, requireAdmin } = require("./lib/auth");
+const { requireAuth } = require("./lib/auth");
 const { getPlanLimits, normalizePlan } = require("./lib/plans");
 const { reclaimExpiredLeases } = require("./lib/queue");
 const { sendOtpEmail } = require("./services/emailService");
@@ -30,6 +30,7 @@ const createBrandKitsRouter = require("./routes/brandKits");
 const createCalendarRouter = require("./routes/calendar");
 const createWorkspaceRouter = require("./routes/workspace");
 const createBillingRouter = require("./routes/billing");
+const createAdminRouter = require("./routes/admin");
 
 const app = express();
 const PORT = Number(process.env.PORT || 4000);
@@ -54,17 +55,8 @@ app.use(
   })
 );
 
-app.use(
-  "/api/billing",
-  createBillingRouter({
-    User,
-    Payment,
-    Subscription,
-  })
-);
-
-app.use(express.json({ limit: "2mb" }));
-
+// Session runs before /api/billing so authenticated billing endpoints have req.session
+// while webhook routes still receive raw unparsed request bodies.
 app.use(
   session({
     secret: process.env.SESSION_SECRET || "dev-change-me-in-production",
@@ -81,6 +73,17 @@ app.use(
       : {}),
   })
 );
+
+app.use(
+  "/api/billing",
+  createBillingRouter({
+    User,
+    Payment,
+    Subscription,
+  })
+);
+
+app.use(express.json({ limit: "2mb" }));
 
 app.get("/api/health", (_req, res) => {
   res.json({
@@ -99,6 +102,7 @@ app.use("/api/clips", createClipsRouter({ User, ClipJob, Project, getPresignedDo
 app.use("/api/brand-kits", createBrandKitsRouter({ User, BrandKit }));
 app.use("/api/calendar", createCalendarRouter({ User, ScheduledPost }));
 app.use("/api/workspace", createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Team }));
+app.use("/api/admin", createAdminRouter({ User, Project, JobQueue, Payment, AdminLog }));
 
 app.get("/api/overview", requireAuth(User), async (req, res, next) => {
   try {
@@ -134,20 +138,6 @@ app.get("/api/overview", requireAuth(User), async (req, res, next) => {
       recentProjects,
       activeJobs,
     });
-  } catch (err) {
-    return next(err);
-  }
-});
-
-app.get("/api/admin/overview", requireAdmin(User), async (_req, res, next) => {
-  try {
-    const [totalUsers, activeProjects, queueStats, recentLogs] = await Promise.all([
-      User.countDocuments({}),
-      Project.countDocuments({ deletedAt: null }),
-      JobQueue.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
-      AdminLog.find({}).sort({ createdAt: -1 }).limit(20).lean(),
-    ]);
-    return res.json({ totalUsers, activeProjects, queueStats, recentLogs });
   } catch (err) {
     return next(err);
   }
