@@ -1,9 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api } from "../../../lib/api";
 
 export default function SettingsPage() {
+  const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState<"INR" | "USD">("INR");
@@ -11,6 +13,7 @@ export default function SettingsPage() {
   const [newPassword, setNewPassword] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -22,7 +25,7 @@ export default function SettingsPage() {
         setName(res.user?.name || "");
         setCurrency(res.user?.currencyPreference === "USD" ? "USD" : "INR");
       })
-      .catch((err) => setError(err.message || "Failed to load account settings."));
+      .catch((err) => setError(err.message || "Unable to load your account settings."));
   }, []);
 
   async function handleSaveProfile(e: React.FormEvent) {
@@ -35,7 +38,7 @@ export default function SettingsPage() {
       setUser(res.user);
       setNotice("Profile settings saved.");
     } catch (err: any) {
-      setError(err.message || "Failed to save profile.");
+      setError(err.message || "Could not save profile settings.");
     } finally {
       setSavingProfile(false);
     }
@@ -52,17 +55,33 @@ export default function SettingsPage() {
       setNewPassword("");
       setNotice("Password updated successfully.");
     } catch (err: any) {
-      setError(err.message || "Failed to update password.");
+      setError(err.message || "Could not update password.");
     } finally {
       setSavingPassword(false);
     }
   }
 
+  async function handleSignOut() {
+    setSigningOut(true);
+    await api.auth.logout().catch(() => {});
+    router.push("/login");
+  }
+
   return (
     <main className="p-6 md:p-8 max-w-4xl w-full space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-white">Settings</h1>
-        <p className="text-sm text-[#8F98AD] mt-1">Manage your account profile, currency preference, and security.</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-white">Account Settings</h1>
+          <p className="text-sm text-[#8F98AD] mt-1">Manage your profile, currency preference, password, and session.</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={signingOut}
+          className="px-4 py-2 rounded-md border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-xs font-medium text-red-300 transition-colors"
+        >
+          {signingOut ? "Signing Out..." : "Sign Out"}
+        </button>
       </div>
 
       {error && (
@@ -98,21 +117,21 @@ export default function SettingsPage() {
         </div>
 
         <div className="max-w-xs">
-          <label className="block text-xs text-[#8F98AD] mb-1.5">BILLING CURRENCY PREFERENCE</label>
+          <label className="block text-xs text-[#8F98AD] mb-1.5">PREFERRED CURRENCY</label>
           <select
             value={currency}
             onChange={(e) => setCurrency(e.target.value === "USD" ? "USD" : "INR")}
             className="w-full px-3 py-2 rounded-md bg-[#0D0F14] border border-[#232938] text-sm text-white"
           >
-            <option value="INR">India — INR (Razorpay)</option>
-            <option value="USD">International — USD (Stripe)</option>
+            <option value="INR">₹ (INR)</option>
+            <option value="USD">$ (USD)</option>
           </select>
         </div>
 
         <button
           type="submit"
           disabled={savingProfile}
-          className="px-4 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-sm font-medium text-white disabled:opacity-50"
+          className="px-4 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-sm font-medium text-white cos-keep-white disabled:opacity-50"
         >
           {savingProfile ? "Saving..." : "Save Profile"}
         </button>

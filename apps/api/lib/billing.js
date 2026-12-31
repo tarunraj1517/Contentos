@@ -1,20 +1,20 @@
 const crypto = require("crypto");
 const { normalizePlan } = require("./plans");
 
-// Server-authoritative pricing catalog (replace TBD figures after final unit-economics check).
-// Never trust prices sent from the frontend.
+// Server-authoritative paid-only pricing catalog (paise / cents).
+// Creator: ₹299 / $12 | Pro: ₹799 / $29 | Agency: ₹2,499 / $79 (Yearly saves 20%).
 const PLAN_CATALOG = {
   creator: {
-    monthly: { INR: 99900, USD: 1900 },   // paise / cents
-    yearly:  { INR: 959000, USD: 18000 },
+    monthly: { INR: 29900, USD: 1200 },
+    yearly:  { INR: 287000, USD: 11500 },
   },
   pro: {
-    monthly: { INR: 249900, USD: 4900 },
-    yearly:  { INR: 2399000, USD: 46800 },
+    monthly: { INR: 79900, USD: 2900 },
+    yearly:  { INR: 767000, USD: 27800 },
   },
   agency: {
-    monthly: { INR: 699900, USD: 12900 },
-    yearly:  { INR: 6719000, USD: 123600 },
+    monthly: { INR: 249900, USD: 7900 },
+    yearly:  { INR: 2399000, USD: 75800 },
   },
 };
 
@@ -29,7 +29,7 @@ function resolveGateway({ currency = "INR", countryCode = "IN" } = {}) {
 function getServerPrice({ plan, billingCycle = "monthly", currency = "INR" }) {
   const normalized = normalizePlan(plan);
   const tier = PLAN_CATALOG[normalized];
-  if (!tier) throw new Error(`Invalid paid plan: ${plan}`);
+  if (!tier) throw new Error("Please select a valid paid plan.");
   const cycle = billingCycle === "yearly" ? "yearly" : "monthly";
   const curr = String(currency).toUpperCase() === "USD" ? "USD" : "INR";
   return {

@@ -6,19 +6,19 @@ import { api } from "../../lib/api";
 import { ThemeToggle } from "../../components/ThemeToggle";
 
 const NAV_ITEMS = [
-  { label: "Overview", href: "/dashboard" },
-  { label: "Projects", href: "/dashboard/projects" },
-  { label: "AI Studio", href: "/dashboard/ai-studio" },
+  { label: "Dashboard", href: "/dashboard" },
+  { label: "My Videos", href: "/dashboard/projects" },
+  { label: "AI Clip Generator", href: "/dashboard/ai-studio" },
   { label: "My Clips", href: "/dashboard/clips" },
-  { label: "Auto Captions", href: "/dashboard/captions" },
-  { label: "Clip Editor", href: "/dashboard/editor" },
-  { label: "Brand Studio", href: "/dashboard/brand-studio" },
-  { label: "Content Calendar", href: "/dashboard/calendar" },
-  { label: "Analytics", href: "/dashboard/analytics" },
-  { label: "Team & Workspace", href: "/dashboard/team" },
-  { label: "Media Library", href: "/dashboard/media" },
-  { label: "Subscription & Usage", href: "/dashboard/billing" },
-  { label: "Settings", href: "/dashboard/settings" },
+  { label: "Caption Styles", href: "/dashboard/captions" },
+  { label: "Video Editor", href: "/dashboard/editor" },
+  { label: "Brand Kit", href: "/dashboard/brand-studio" },
+  { label: "Post Planner", href: "/dashboard/calendar" },
+  { label: "Production Stats", href: "/dashboard/analytics" },
+  { label: "Team Members", href: "/dashboard/team" },
+  { label: "Uploaded Files", href: "/dashboard/media" },
+  { label: "Plans & Billing", href: "/dashboard/billing" },
+  { label: "Account Settings", href: "/dashboard/settings" },
 ];
 
 function SidebarToggleIcon() {
@@ -35,7 +35,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const [open, setOpen] = useState(true);
 
-  // Auto-collapse sidebar on mobile so workspace gets full width
   useEffect(() => {
     if (typeof window !== "undefined" && window.innerWidth < 768) {
       setOpen(false);
@@ -49,7 +48,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="cos-workspace min-h-screen bg-[#0D0F14] text-[#F3F4F6] flex relative">
-      {/* Mobile backdrop when sidebar is open */}
       {open && (
         <div
           onClick={() => setOpen(false)}
@@ -57,7 +55,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         />
       )}
 
-      {/* Collapsible Sidebar */}
       <aside
         className={`${
           open ? "translate-x-0 w-60" : "-translate-x-full md:translate-x-0 md:w-0 md:overflow-hidden md:border-r-0"
@@ -105,12 +102,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="p-4 border-t border-[#232938] flex items-center justify-between text-xs text-[#8F98AD] shrink-0">
           <span>Workspace</span>
           <button onClick={handleLogout} className="text-[#C5CCD9] hover:text-white font-mono">
-            Log out
+            Sign Out
           </button>
         </div>
       </aside>
 
-      {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 min-h-screen">
         {!open && (
           <div className="h-12 px-4 border-b border-[#232938] bg-[#11141C] flex items-center justify-between sticky top-0 z-20">

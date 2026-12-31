@@ -3,6 +3,12 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "../../../lib/api";
 
+function formatExpiryLabel(clip: any) {
+  if (!clip.expiresAt) return "72h retention";
+  const hrs = Math.max(1, Math.round((new Date(clip.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60)));
+  return clip.downloaded ? `Deletes in ${hrs}h (downloaded)` : `Deletes in ${hrs}h`;
+}
+
 export default function MyClipsPage() {
   const [clips, setClips] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,9 +44,14 @@ export default function MyClipsPage() {
   async function handleDownload(clip: any) {
     try {
       const res = await api.clips.downloadUrl(clip.jobId, clip.clipIndex);
-      if (res.downloadUrl) window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+      if (res.downloadUrl) {
+        window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+        setClips((prev) =>
+          prev.map((c) => (c.id === clip.id ? { ...c, downloaded: true, expiresAt: res.expiresAt || c.expiresAt } : c))
+        );
+      }
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || "Could not start download. Please try again.");
     }
   }
 
@@ -51,15 +62,15 @@ export default function MyClipsPage() {
   }
 
   return (
-    <main className="p-8 bg-[#0D0F14] flex-1 space-y-6">
+    <main className="p-6 md:p-8 bg-[#0D0F14] flex-1 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">My Clips</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-white">My Clips</h1>
           <p className="text-sm text-[#8F98AD] mt-1">
-            Preview, favorite, download, or open any AI-generated clip inside the dark Clip Editor.
+            Preview first frames, download, or open any clip in Video Editor. Clips auto-delete 24h after download (72h if unused).
           </p>
         </div>
-        <Link href="/dashboard/ai-studio" className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-medium px-4 py-2 rounded-md">
+        <Link href="/dashboard/ai-studio" className="bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cos-keep-white text-sm font-medium px-4 py-2 rounded-md">
           + Generate More Clips
         </Link>
       </div>
@@ -75,7 +86,7 @@ export default function MyClipsPage() {
         />
         <button
           onClick={loadClips}
-          className="border border-[#232938] bg-[#141821] hover:bg-[#1A202E] text-xs font-mono px-4 py-2 rounded-md"
+          className="border border-[#232938] bg-[#141821] hover:bg-[#1A202E] text-xs font-mono px-4 py-2 rounded-md text-white"
         >
           Search
         </button>
@@ -99,25 +110,39 @@ export default function MyClipsPage() {
         <p className="text-xs font-mono text-[#8F98AD]">Loading clips...</p>
       ) : !clips.length ? (
         <div className="bg-[#141821] border border-[#232938] rounded-lg p-10 text-center text-sm text-[#8F98AD]">
-          No clips yet. Run your first video through AI Studio to populate your library.
+          No clips yet. Run your first video through AI Clip Generator to see clips here.
         </div>
       ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {clips.map((c) => (
             <div key={c.id} className="bg-[#141821] border border-[#232938] rounded-xl overflow-hidden flex flex-col justify-between">
-              <div className="p-5 space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-mono text-[#8F98AD]">
-                  <span>{c.duration ? `${c.duration}s` : "Short"} • {c.status}</span>
-                  {c.score !== null && (
-                    <span className="text-[#86EFAC]">Viral est. {c.score}/100</span>
-                  )}
+              {c.previewUrl ? (
+                <div className="aspect-[9/12] bg-black relative">
+                  <video
+                    src={`${c.previewUrl}#t=0.1`}
+                    controls
+                    preload="metadata"
+                    playsInline
+                    className="w-full h-full object-cover"
+                  />
                 </div>
-                <h2 className="font-semibold text-base leading-snug">{c.title}</h2>
+              ) : (
+                <div className="aspect-[9/12] bg-[#0D0F14] flex items-center justify-center text-xs font-mono text-[#8F98AD]">
+                  Video Preview Unavailable
+                </div>
+              )}
+
+              <div className="p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#8F98AD]">
+                  <span>{c.duration ? `${c.duration}s` : "Short"}</span>
+                  <span>{formatExpiryLabel(c)}</span>
+                </div>
+                <h2 className="font-semibold text-base leading-snug text-white">{c.title}</h2>
                 {c.hook && <p className="text-xs text-[#93C5FD]">Hook: {c.hook}</p>}
                 {c.reason && <p className="text-xs text-[#8F98AD] line-clamp-2">{c.reason}</p>}
               </div>
 
-              <div className="px-5 py-3 border-t border-[#232938] bg-[#11141C] flex items-center justify-between text-xs">
+              <div className="px-4 py-3 border-t border-[#232938] bg-[#11141C] flex items-center justify-between text-xs">
                 <Link
                   href={`/dashboard/editor?jobId=${c.jobId}&clipIndex=${c.clipIndex}`}
                   className="font-medium text-[#93C5FD] hover:underline"
@@ -128,7 +153,7 @@ export default function MyClipsPage() {
                   <button onClick={() => toggleFavorite(c)} className={c.favorite ? "text-amber-400" : "hover:text-white"}>
                     {c.favorite ? "Saved" : "Favorite"}
                   </button>
-                  <button onClick={() => handleDownload(c)} className="hover:text-white">
+                  <button onClick={() => handleDownload(c)} className="hover:text-white font-medium text-white">
                     Download
                   </button>
                   <button onClick={() => handleDelete(c)} className="hover:text-red-400">

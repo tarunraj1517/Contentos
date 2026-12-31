@@ -1,6 +1,6 @@
 const express = require("express");
 const { requireAuth, requireInternalWorker } = require("../lib/auth");
-const { getPlanLimits } = require("../lib/plans");
+const { getPlanLimits, normalizePlan } = require("../lib/plans");
 const { sanitizeUserError, recordErrorEvent } = require("../lib/errorHandler");
 const {
   enqueueJob,
@@ -13,11 +13,20 @@ const {
 function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPresignedUploadUrl }) {
   const router = express.Router();
 
-  // POST /api/jobs/presign-upload — Server-side plan limit check + S3 signed upload URL
+  // POST /api/jobs/presign-upload — Server-side paid plan check + S3 signed upload URL
   router.post("/presign-upload", requireAuth(User), async (req, res, next) => {
     try {
       const { projectId, filename, contentType, fileSizeBytes } = req.body || {};
-      const limits = getPlanLimits(req.authUser.plan);
+      const plan = normalizePlan(req.authUser.plan);
+      const isAdmin = req.authUser.role === "admin";
+      const limits = getPlanLimits(isAdmin && plan === "free" ? "agency" : plan);
+
+      if (!isAdmin && limits.monthlyProcessingMin <= 0) {
+        return res.status(402).json({
+          error: "An active paid plan is required to upload videos and generate clips. Visit Plans & Billing to get started.",
+        });
+      }
+
       const maxBytes = limits.maxUploadMb * 1024 * 1024;
 
       if (!filename || !contentType || !Number.isFinite(Number(fileSizeBytes))) {
@@ -56,7 +65,7 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
     }
   });
 
-  // POST /api/jobs/enqueue — Queue AI Studio clip detection, rendering, or clip editor export
+  // POST /api/jobs/enqueue — Queue AI Clip Generator, rendering, or Video Editor export
   router.post("/enqueue", requireAuth(User), async (req, res, next) => {
     try {
       const { projectId, type, payload = {}, idempotencyKey } = req.body || {};
@@ -68,8 +77,18 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
       const project = await Project.findOne({ _id: projectId, userId: req.authUser._id, deletedAt: null });
       if (!project) return res.status(404).json({ error: "Project not found." });
 
-      const limits = getPlanLimits(req.authUser.plan);
-      if ((req.authUser.processingMinutesUsedMonth || 0) >= limits.monthlyProcessingMin) {
+      const plan = normalizePlan(req.authUser.plan);
+      const isAdmin = req.authUser.role === "admin";
+      const effectivePlan = isAdmin && plan === "free" ? "agency" : plan;
+      const limits = getPlanLimits(effectivePlan);
+
+      if (!isAdmin && limits.monthlyProcessingMin <= 0) {
+        return res.status(402).json({
+          error: "An active paid plan is required to generate and export clips. Visit Plans & Billing to upgrade.",
+        });
+      }
+
+      if (!isAdmin && (req.authUser.processingMinutesUsedMonth || 0) >= limits.monthlyProcessingMin) {
         return res.status(402).json({
           error: `You have reached your monthly limit of ${limits.monthlyProcessingMin} processing minutes on the ${limits.label} plan.`,
         });
@@ -77,7 +96,7 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
 
       const { job, deduplicated } = await enqueueJob({
         JobQueue,
-        user: req.authUser,
+        user: { ...req.authUser.toObject?.(), _id: req.authUser._id, email: req.authUser.email, plan: effectivePlan },
         projectId: project._id,
         type,
         payload: {
@@ -175,7 +194,7 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
           userEmail: job.userEmail,
           projectId: job.projectId || null,
           ytUrl: job.payload?.youtubeUrl || job.payload?.source?.youtubeUrl || "",
-          ytTitle: result.videoTitle || job.payload?.source?.originalFilename || "AI Studio Video",
+          ytTitle: result.videoTitle || job.payload?.source?.originalFilename || "AI Clip Generator",
           sourceType: job.payload?.sourceType || job.payload?.source?.type || "youtube",
           watermark: Boolean(job.payload?.watermark),
           clips: renderedClips.map((c) => ({

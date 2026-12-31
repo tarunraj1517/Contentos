@@ -1,11 +1,12 @@
 const express = require("express");
 const { requireAuth } = require("../lib/auth");
+const { computeClipExpiresAt } = require("../lib/retention");
 
-function createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }) {
+function createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl, getPresignedPreviewUrl, deleteS3Object }) {
   const router = express.Router();
   router.use(requireAuth(User));
 
-  // GET /api/clips — Flatten user's clips across ClipJobs with search/favorite/project filters
+  // GET /api/clips — Flatten user's clips with inline preview URLs & retention expiry timestamps
   router.get("/", async (req, res, next) => {
     try {
       const { q, favorite, projectId } = req.query;
@@ -14,17 +15,21 @@ function createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }) 
 
       const jobs = await ClipJob.find(query).sort({ createdAt: -1 }).limit(100).lean();
       const searchLower = q ? String(q).trim().toLowerCase() : "";
+      const now = Date.now();
 
-      const clips = [];
+      const rawClips = [];
       for (const job of jobs) {
         (job.clips || []).forEach((clip, index) => {
           if (clip.deleted) return;
+          const expiresAt = computeClipExpiresAt(clip, job.createdAt);
+          if (expiresAt.getTime() <= now) return;
+
           if (favorite === "true" && !clip.favorite) return;
           if (searchLower) {
             const hay = `${clip.title || ""} ${clip.hook || ""} ${job.ytTitle || ""}`.toLowerCase();
             if (!hay.includes(searchLower)) return;
           }
-          clips.push({
+          rawClips.push({
             id: `${job._id}:${index}`,
             jobId: String(job._id),
             clipIndex: index,
@@ -38,6 +43,9 @@ function createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }) 
             score: clip.score ?? null,
             status: clip.status || "rendered",
             favorite: Boolean(clip.favorite),
+            downloaded: Boolean(clip.downloaded),
+            downloadedAt: clip.downloadedAt || null,
+            expiresAt: expiresAt.toISOString(),
             url: clip.url || "",
             s3Key: clip.s3Key || "",
             sourceKey: clip.sourceKey || "",
@@ -45,6 +53,18 @@ function createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }) 
           });
         });
       }
+
+      // Generate inline preview URLs for first-frame video thumbnails (capped to latest 30 for speed)
+      const clips = await Promise.all(
+        rawClips.map(async (c, i) => {
+          let previewUrl = c.url || "";
+          if (i < 30 && c.s3Key && typeof getPresignedPreviewUrl === "function") {
+            const signed = await getPresignedPreviewUrl({ key: c.s3Key }).catch(() => null);
+            if (signed) previewUrl = signed;
+          }
+          return { ...c, previewUrl };
+        })
+      );
 
       return res.json({ clips });
     } catch (err) {
@@ -56,7 +76,7 @@ function createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }) 
   router.patch("/:jobId/:clipIndex", async (req, res, next) => {
     try {
       const idx = Number(req.params.clipIndex);
-      if (!Number.isInteger(idx) || idx < 0) return res.status(400).json({ error: "Invalid clip index." });
+      if (!Number.isInteger(idx) || idx < 0) return res.status(400).json({ error: "Invalid clip selection." });
 
       const job = await ClipJob.findOne({ _id: req.params.jobId, userEmail: req.authUser.email });
       if (!job || !job.clips[idx] || job.clips[idx].deleted) {
@@ -77,11 +97,11 @@ function createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }) 
     }
   });
 
-  // GET /api/clips/:jobId/:clipIndex/download — Short-lived S3 signed download URL
+  // GET /api/clips/:jobId/:clipIndex/download — Signed download URL + starts 24h auto-cleanup timer
   router.get("/:jobId/:clipIndex/download", async (req, res, next) => {
     try {
       const idx = Number(req.params.clipIndex);
-      const job = await ClipJob.findOne({ _id: req.params.jobId, userEmail: req.authUser.email }).lean();
+      const job = await ClipJob.findOne({ _id: req.params.jobId, userEmail: req.authUser.email });
       if (!job || !job.clips[idx] || job.clips[idx].deleted) {
         return res.status(404).json({ error: "Clip not found." });
       }
@@ -92,20 +112,34 @@ function createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }) 
           : clip.url || null;
 
       if (!signedUrl) {
-        return res.status(404).json({ error: "Download file is not available yet." });
+        return res.status(404).json({ error: "This clip file is no longer available." });
       }
-      return res.json({ downloadUrl: signedUrl });
+
+      // Mark downloaded so retention cleanup deletes it 24 hours later to save storage
+      if (!clip.downloaded) {
+        clip.downloaded = true;
+        clip.downloadedAt = new Date();
+        await job.save();
+      }
+
+      const expiresAt = computeClipExpiresAt(clip, job.createdAt).toISOString();
+      return res.json({ downloadUrl: signedUrl, expiresAt });
     } catch (err) {
       return next(err);
     }
   });
 
-  // DELETE /api/clips/:jobId/:clipIndex — Soft-delete clip
+  // DELETE /api/clips/:jobId/:clipIndex — Delete clip from workspace and S3
   router.delete("/:jobId/:clipIndex", async (req, res, next) => {
     try {
       const idx = Number(req.params.clipIndex);
       const job = await ClipJob.findOne({ _id: req.params.jobId, userEmail: req.authUser.email });
       if (!job || !job.clips[idx]) return res.status(404).json({ error: "Clip not found." });
+
+      const key = job.clips[idx].s3Key;
+      if (key && typeof deleteS3Object === "function") {
+        await deleteS3Object({ key });
+      }
 
       job.clips[idx].deleted = true;
       await job.save();

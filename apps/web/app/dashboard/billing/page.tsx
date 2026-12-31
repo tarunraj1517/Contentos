@@ -2,27 +2,18 @@
 import { useEffect, useState } from "react";
 import { api } from "../../../lib/api";
 
-const PLANS = [
-  {
-    id: "free",
-    name: "Free",
-    tagline: "Explore the AI clipping workflow",
-    features: [
-      "30 processing minutes / month",
-      "720p export with subtle ContentOS mark",
-      "2 GB workspace storage",
-      "1 concurrent render job",
-    ],
-  },
+const PAID_PLANS = [
   {
     id: "creator",
     name: "Creator",
     tagline: "Solo creators publishing daily shorts",
+    popular: true,
     features: [
-      "180 processing minutes / month",
+      "120 processing minutes / month (2 hrs video)",
       "1080p clean export (zero watermark)",
       "20 GB storage · 2 concurrent jobs",
-      "Brand Studio & Content Calendar",
+      "English, Hindi & Hinglish Auto Captions",
+      "Brand Kit & Post Planner",
     ],
   },
   {
@@ -30,10 +21,11 @@ const PLANS = [
     name: "Pro",
     tagline: "Active channels & production teams",
     features: [
-      "600 processing minutes / month",
+      "450 processing minutes / month (7.5 hrs video)",
       "1080p clean export (zero watermark)",
       "100 GB storage · 4 concurrent jobs",
-      "3 Team Workspace seats",
+      "3 Team Members seats",
+      "All Creator features included",
     ],
   },
   {
@@ -41,10 +33,11 @@ const PLANS = [
     name: "Agency",
     tagline: "Multi-channel agencies & studios",
     features: [
-      "2,000 processing minutes / month",
+      "1,500 processing minutes / month (25 hrs video)",
       "1080p priority queue (zero watermark)",
       "500 GB storage · 8 concurrent jobs",
-      "15 Team Workspace seats",
+      "15 Team Members seats",
+      "Dedicated multi-brand workflows",
     ],
   },
 ];
@@ -78,7 +71,6 @@ export default function BillingPage() {
   }, []);
 
   async function handleCheckout(planId: string) {
-    if (planId === "free") return;
     setBusyPlan(planId);
     setError("");
     setNotice("");
@@ -104,22 +96,23 @@ export default function BillingPage() {
     }
   }
 
+  const activePlan = summary?.plan || "free";
+  const hasPaidPlan = activePlan !== "free";
   const usedMin = summary?.usage?.processingMinutesUsedMonth || 0;
-  const limitMin = summary?.limits?.monthlyProcessingMin || 30;
-  const pctMin = Math.min(100, Math.round((usedMin / limitMin) * 100));
+  const limitMin = summary?.limits?.monthlyProcessingMin || 0;
+  const pctMin = limitMin > 0 ? Math.min(100, Math.round((usedMin / limitMin) * 100)) : 0;
 
   return (
     <main className="p-6 md:p-8 max-w-6xl w-full space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">Subscription & Usage</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-white">Plans & Billing</h1>
           <p className="text-sm text-[#8F98AD] mt-1">
-            Manage your monthly processing quota and upgrade whenever your channel grows.
+            Every plan includes 1080p watermark-free exports and English, Hindi, and Hinglish Auto Captions.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Sleek Symbol-Only Currency Toggle */}
           <div
             role="group"
             aria-label="Currency selector"
@@ -183,13 +176,16 @@ export default function BillingPage() {
         </div>
       ) : (
         <>
-          {/* Current Usage Summary */}
           <section className="p-5 rounded-xl bg-[#141821] border border-[#232938] grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
-              <p className="text-xs uppercase tracking-wider text-[#8F98AD]">Active Plan</p>
-              <p className="text-2xl font-semibold text-white mt-1 capitalize">{summary?.plan || "free"}</p>
+              <p className="text-xs uppercase tracking-wider text-[#8F98AD]">Current Status</p>
+              <p className="text-2xl font-semibold text-white mt-1 capitalize">
+                {hasPaidPlan ? activePlan : "No Active Plan"}
+              </p>
               <p className="text-xs text-[#8F98AD] mt-1">
-                {summary?.limits?.watermark ? "Includes subtle ContentOS mark" : "Zero watermark · 1080p clean exports"}
+                {hasPaidPlan
+                  ? "Zero watermark · 1080p clean exports active"
+                  : "Choose a plan below to unlock AI Clip Generator and Video Editor."}
               </p>
             </div>
 
@@ -204,38 +200,40 @@ export default function BillingPage() {
                 <div className="h-full bg-[#1D4ED8]" style={{ width: `${pctMin}%` }} />
               </div>
               <p className="text-xs text-[#8F98AD]">
-                Max upload: {summary?.limits?.maxUploadMb || 250} MB · Concurrent jobs:{" "}
-                {summary?.limits?.concurrentJobs || 1} · Storage: {summary?.limits?.storageGb || 2} GB
+                Generated clips auto-delete 24 hours after download (or 72 hours if unused) to keep workspace storage fast.
               </p>
             </div>
           </section>
 
-          {/* Plan Cards */}
-          <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {PLANS.map((p) => {
-              const isCurrent = (summary?.plan || "free") === p.id;
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {PAID_PLANS.map((p) => {
+              const isCurrent = activePlan === p.id;
               const amount = summary?.catalog?.[p.id]?.[cycle]?.[currency];
               return (
                 <div
                   key={p.id}
-                  className={`p-5 rounded-xl border flex flex-col justify-between ${
-                    isCurrent ? "bg-[#141821] border-[#1D4ED8]" : "bg-[#141821] border-[#232938]"
+                  className={`p-6 rounded-xl border flex flex-col justify-between ${
+                    isCurrent || p.popular ? "bg-[#141821] border-[#1D4ED8]" : "bg-[#141821] border-[#232938]"
                   }`}
                 >
                   <div>
                     <div className="flex items-center justify-between">
                       <h2 className="text-lg font-semibold text-white">{p.name}</h2>
-                      {isCurrent && (
+                      {isCurrent ? (
                         <span className="px-2 py-0.5 rounded bg-[#1D4ED8]/20 text-[#93C5FD] text-[10px] font-mono uppercase">
                           Current
                         </span>
-                      )}
+                      ) : p.popular ? (
+                        <span className="px-2 py-0.5 rounded bg-[#1D4ED8]/20 text-[#93C5FD] text-[10px] font-mono uppercase">
+                          Most Popular
+                        </span>
+                      ) : null}
                     </div>
                     <p className="text-xs text-[#8F98AD] mt-1">{p.tagline}</p>
 
                     <div className="mt-4 pb-4 border-b border-[#232938]">
                       <span className="text-3xl font-semibold text-white font-mono">
-                        {p.id === "free" ? (currency === "INR" ? "₹0" : "$0") : formatPrice(amount, currency)}
+                        {formatPrice(amount, currency)}
                       </span>
                       <span className="text-xs text-[#8F98AD]">/{cycle === "yearly" ? "year" : "month"}</span>
                     </div>
@@ -248,28 +246,25 @@ export default function BillingPage() {
                   </div>
 
                   <button
-                    disabled={isCurrent || p.id === "free" || busyPlan === p.id}
+                    disabled={isCurrent || busyPlan === p.id}
                     onClick={() => handleCheckout(p.id)}
-                    className={`mt-6 w-full py-2 rounded-md text-xs font-medium transition-colors ${
-                      isCurrent || p.id === "free"
+                    className={`mt-6 w-full py-2.5 rounded-md text-xs font-medium transition-colors ${
+                      isCurrent
                         ? "bg-[#0D0F14] border border-[#232938] text-[#8F98AD] cursor-default"
                         : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cos-keep-white"
                     }`}
                   >
                     {isCurrent
                       ? "Active Plan"
-                      : p.id === "free"
-                      ? "Included"
                       : busyPlan === p.id
                       ? "Starting Checkout..."
-                      : `Upgrade to ${p.name}`}
+                      : `Start ${p.name} Plan`}
                   </button>
                 </div>
               );
             })}
           </section>
 
-          {/* Payment History */}
           <section className="p-5 rounded-xl bg-[#141821] border border-[#232938] space-y-3">
             <h2 className="text-sm font-medium text-white uppercase tracking-wider">Billing History</h2>
             {!summary?.payments?.length ? (

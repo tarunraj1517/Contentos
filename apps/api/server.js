@@ -20,9 +20,15 @@ const ErrorEvent = require("./models/ErrorEvent");
 const { requireAuth } = require("./lib/auth");
 const { getPlanLimits, normalizePlan } = require("./lib/plans");
 const { reclaimExpiredLeases } = require("./lib/queue");
+const { runRetentionCleanup } = require("./lib/retention");
 const { sanitizeUserError, recordErrorEvent } = require("./lib/errorHandler");
 const { sendOtpEmail } = require("./services/emailService");
-const { getPresignedUploadUrl, getPresignedDownloadUrl } = require("./services/presignService");
+const {
+  getPresignedUploadUrl,
+  getPresignedPreviewUrl,
+  getPresignedDownloadUrl,
+  deleteS3Object,
+} = require("./services/presignService");
 
 const createAuthRouter = require("./routes/auth");
 const createProjectsRouter = require("./routes/projects");
@@ -57,8 +63,6 @@ app.use(
   })
 );
 
-// Session runs before /api/billing so authenticated billing endpoints have req.session
-// while webhook routes still receive raw unparsed request bodies.
 app.use(
   session({
     secret: process.env.SESSION_SECRET || "dev-change-me-in-production",
@@ -101,7 +105,10 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/auth", createAuthRouter({ User, sendOtpEmail }));
 app.use("/api/projects", createProjectsRouter({ User, Project, ClipJob, JobQueue }));
 app.use("/api/jobs", createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPresignedUploadUrl }));
-app.use("/api/clips", createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }));
+app.use(
+  "/api/clips",
+  createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl, getPresignedPreviewUrl, deleteS3Object })
+);
 app.use("/api/brand-kits", createBrandKitsRouter({ User, BrandKit }));
 app.use("/api/calendar", createCalendarRouter({ User, ScheduledPost }));
 app.use("/api/workspace", createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Team, ErrorEvent }));
@@ -148,11 +155,10 @@ app.get("/api/overview", requireAuth(User), async (req, res, next) => {
 
 app.all("/transcript*", (_req, res) => {
   return res.status(410).json({
-    error: "Standalone Transcript page has been retired in ContentOS. Use Auto Captions inside AI Studio or Clip Editor.",
+    error: "Standalone Transcript page has been retired in ContentOS. Use Auto Captions inside AI Clip Generator or Video Editor.",
   });
 });
 
-// Global error handler: log full technical details to Admin ErrorEvent, return clean English message to users
 app.use((err, req, res, _next) => {
   const statusCode = err.statusCode || 500;
   const userMessage = sanitizeUserError(err.message, "general");
@@ -183,6 +189,15 @@ async function start() {
     setInterval(() => {
       reclaimExpiredLeases({ JobQueue }).catch((e) => console.error("[queue-reclaim]", e.message));
     }, 60 * 1000).unref();
+
+    // Auto-delete clips 24h after download or 72h if unused to keep S3 storage lean
+    setInterval(() => {
+      runRetentionCleanup({ ClipJob, deleteS3Object })
+        .then((r) => {
+          if (r.cleaned > 0) console.log(`[retention] Cleaned ${r.cleaned} expired clips from S3 & DB.`);
+        })
+        .catch((e) => console.error("[retention]", e.message));
+    }, 30 * 60 * 1000).unref();
   }
 
   app.listen(PORT, () => {

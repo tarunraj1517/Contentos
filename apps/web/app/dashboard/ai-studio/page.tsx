@@ -4,22 +4,43 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { api } from "../../../lib/api";
 
+const CAPTION_PRESETS = [
+  { id: "hormozi", label: "Hormozi Bold" },
+  { id: "viral_yellow", label: "Viral Yellow" },
+  { id: "clean_minimal", label: "Clean Minimal" },
+  { id: "neon_cyan", label: "Neon Cyan" },
+  { id: "box_highlight", label: "Box Highlight" },
+  { id: "karaoke_pop", label: "Karaoke Pop" },
+  { id: "editorial_serif", label: "Editorial Serif" },
+  { id: "high_contrast", label: "High Contrast" },
+  { id: "creator_coral", label: "Creator Coral" },
+  { id: "subtle_shadow", label: "Subtle Shadow" },
+];
+
+function formatHoursLeft(expiresAt?: string) {
+  if (!expiresAt) return "72h left";
+  const hrs = Math.max(1, Math.round((new Date(expiresAt).getTime() - Date.now()) / (1000 * 60 * 60)));
+  return `${hrs}h left`;
+}
+
 function AIStudioContent() {
   const searchParams = useSearchParams();
   const initialProjectId = searchParams.get("projectId") || "";
 
   const [projects, setProjects] = useState<any[]>([]);
   const [projectId, setProjectId] = useState(initialProjectId);
-  const [sourceMode, setSourceMode] = useState<"youtube" | "upload">("youtube");
+  const [sourceMode, setSourceMode] = useState<"upload" | "youtube">("upload");
   const [youtubeUrl, setYoutubeUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
 
   const [aspectRatio, setAspectRatio] = useState("9:16");
-  const [language, setLanguage] = useState("Hinglish");
+  const [language, setLanguage] = useState<"English" | "Hindi" | "Hinglish">("English");
+  const [captionStyle, setCaptionStyle] = useState("hormozi");
   const [clipCount, setClipCount] = useState(5);
 
   const [submitting, setSubmitting] = useState(false);
   const [activeJob, setActiveJob] = useState<any>(null);
+  const [generatedClips, setGeneratedClips] = useState<any[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -33,10 +54,17 @@ function AIStudioContent() {
       .catch(() => {});
   }, [initialProjectId]);
 
-  // Poll active job progress every 4 seconds until completed or failed
+  // Poll active job progress every 4 seconds; load generated clips right on this page once done
   useEffect(() => {
     if (!activeJob?.jobId) return;
-    if (activeJob.status === "completed" || activeJob.status === "failed") return;
+    if (activeJob.status === "completed") {
+      api.clips
+        .list({ projectId: activeJob.projectId || projectId || undefined })
+        .then((res) => setGeneratedClips((res.clips || []).slice(0, 12)))
+        .catch(() => {});
+      return;
+    }
+    if (activeJob.status === "failed") return;
 
     const timer = setInterval(async () => {
       try {
@@ -48,18 +76,19 @@ function AIStudioContent() {
     }, 4000);
 
     return () => clearInterval(timer);
-  }, [activeJob]);
+  }, [activeJob, projectId]);
 
   async function handleStartProcessing(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    setGeneratedClips([]);
     setSubmitting(true);
 
     try {
       let targetProjectId = projectId;
       if (!targetProjectId) {
         const created = await api.projects.create({
-          title: sourceMode === "youtube" ? "YouTube AI Clips Project" : file?.name || "Uploaded Video Project",
+          title: sourceMode === "youtube" ? "YouTube Video Project" : file?.name || "Uploaded Video Project",
           sourceType: sourceMode,
           youtubeUrl: sourceMode === "youtube" ? youtubeUrl : "",
         });
@@ -68,7 +97,7 @@ function AIStudioContent() {
       }
 
       if (sourceMode === "upload") {
-        if (!file) throw new Error("Please choose an MP4/MOV video file first.");
+        if (!file) throw new Error("Please select an MP4 or MOV video file first.");
         const presign = await api.jobs.presignUpload({
           projectId: targetProjectId,
           filename: file.name,
@@ -81,7 +110,7 @@ function AIStudioContent() {
             headers: { "Content-Type": file.type || "video/mp4" },
             body: file,
           });
-          if (!uploadRes.ok) throw new Error("Direct S3 upload failed.");
+          if (!uploadRes.ok) throw new Error("Your video upload couldn't complete. Please try again.");
         }
       } else {
         if (!youtubeUrl.includes("youtube.com") && !youtubeUrl.includes("youtu.be")) {
@@ -97,6 +126,7 @@ function AIStudioContent() {
           youtubeUrl: sourceMode === "youtube" ? youtubeUrl.trim() : "",
           aspectRatio,
           language,
+          captionStyle,
           clipCount,
           autoCaptions: true,
         },
@@ -105,30 +135,44 @@ function AIStudioContent() {
 
       setActiveJob(queued.job);
     } catch (err: any) {
-      setError(err.message || "Could not start AI Studio job.");
+      setError(err.message || "Unable to start clip generation right now. Please try again.");
     } finally {
       setSubmitting(false);
     }
   }
 
+  async function handleDownload(clip: any) {
+    try {
+      const res = await api.clips.downloadUrl(clip.jobId, clip.clipIndex);
+      if (res.downloadUrl) {
+        window.open(res.downloadUrl, "_blank", "noopener,noreferrer");
+        setGeneratedClips((prev) =>
+          prev.map((c) => (c.id === clip.id ? { ...c, downloaded: true, expiresAt: res.expiresAt || c.expiresAt } : c))
+        );
+      }
+    } catch (err: any) {
+      setError(err.message || "Could not start download. Please try again.");
+    }
+  }
+
   return (
-    <main className="p-8 bg-[#0D0F14] flex-1 space-y-6">
+    <main className="p-6 md:p-8 bg-[#0D0F14] flex-1 space-y-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">AI Studio</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-white">AI Clip Generator</h1>
         <p className="text-sm text-[#8F98AD] mt-1">
-          Upload a long video or paste a YouTube URL. Internal speech recognition detects viral moments and prepares Auto Captions.
+          Upload a video or paste a YouTube link. Generated clips appear right below and stay saved in My Clips.
         </p>
       </div>
 
       <form onSubmit={handleStartProcessing} className="bg-[#141821] border border-[#232938] rounded-xl p-6 space-y-5 max-w-3xl">
         <div>
-          <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">PROJECT</label>
+          <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">VIDEO PROJECT</label>
           <select
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
             className="w-full bg-[#0D0F14] border border-[#232938] rounded-md px-3 py-2 text-sm text-white"
           >
-            <option value="">+ Auto-create new project</option>
+            <option value="">+ Create a new project automatically</option>
             {projects.map((p) => (
               <option key={p._id} value={p._id}>
                 {p.title} ({p.folder})
@@ -140,21 +184,21 @@ function AIStudioContent() {
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => setSourceMode("youtube")}
-            className={`px-4 py-2 text-xs font-medium rounded-md border ${
-              sourceMode === "youtube" ? "border-[#1D4ED8] bg-[#1D4ED8]/20 text-white" : "border-[#232938] text-[#8F98AD]"
-            }`}
-          >
-            YouTube URL
-          </button>
-          <button
-            type="button"
             onClick={() => setSourceMode("upload")}
             className={`px-4 py-2 text-xs font-medium rounded-md border ${
               sourceMode === "upload" ? "border-[#1D4ED8] bg-[#1D4ED8]/20 text-white" : "border-[#232938] text-[#8F98AD]"
             }`}
           >
-            Upload MP4 (Direct S3)
+            Upload Video File
+          </button>
+          <button
+            type="button"
+            onClick={() => setSourceMode("youtube")}
+            className={`px-4 py-2 text-xs font-medium rounded-md border ${
+              sourceMode === "youtube" ? "border-[#1D4ED8] bg-[#1D4ED8]/20 text-white" : "border-[#232938] text-[#8F98AD]"
+            }`}
+          >
+            YouTube Link
           </button>
         </div>
 
@@ -182,7 +226,7 @@ function AIStudioContent() {
           </div>
         )}
 
-        <div className="grid sm:grid-cols-3 gap-4">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
             <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">ASPECT RATIO</label>
             <select
@@ -197,19 +241,33 @@ function AIStudioContent() {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">AUTO CAPTIONS LANGUAGE</label>
+            <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">CAPTION LANGUAGE</label>
             <select
               value={language}
-              onChange={(e) => setLanguage(e.target.value)}
+              onChange={(e) => setLanguage(e.target.value as "English" | "Hindi" | "Hinglish")}
               className="w-full bg-[#0D0F14] border border-[#232938] rounded-md px-3 py-2 text-sm text-white"
             >
-              <option value="Hinglish">Hinglish</option>
-              <option value="Hindi">Hindi</option>
               <option value="English">English</option>
+              <option value="Hindi">Hindi</option>
+              <option value="Hinglish">Hinglish</option>
             </select>
           </div>
           <div>
-            <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">TARGET CLIPS</label>
+            <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">CAPTION STYLE</label>
+            <select
+              value={captionStyle}
+              onChange={(e) => setCaptionStyle(e.target.value)}
+              className="w-full bg-[#0D0F14] border border-[#232938] rounded-md px-3 py-2 text-sm text-white"
+            >
+              {CAPTION_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-mono text-[#8F98AD] mb-1.5">NUMBER OF CLIPS</label>
             <input
               type="number"
               min={1}
@@ -230,32 +288,99 @@ function AIStudioContent() {
         <button
           type="submit"
           disabled={submitting}
-          className="bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white text-sm font-medium px-6 py-2.5 rounded-md"
+          className="bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 text-white cos-keep-white text-sm font-medium px-6 py-2.5 rounded-md"
         >
-          {submitting ? "Queueing job..." : "Generate AI Clips"}
+          {submitting ? "Uploading & Starting..." : "Find & Cut Viral Clips"}
         </button>
       </form>
 
+      {/* Live Progress */}
       {activeJob && (
         <section className="bg-[#141821] border border-[#232938] rounded-xl p-6 max-w-3xl space-y-3">
           <div className="flex items-center justify-between text-xs font-mono">
-            <span className="text-[#93C5FD]">JOB ID: {activeJob.jobId}</span>
-            <span className="uppercase px-2 py-0.5 rounded bg-[#1E2433]">{activeJob.status}</span>
+            <span className="text-[#93C5FD]">STATUS</span>
+            <span className="uppercase px-2 py-0.5 rounded bg-[#1E2433] text-white">{activeJob.status}</span>
           </div>
           <div className="text-sm text-[#C5CCD9]">
-            Stage: <span className="font-mono text-white">{activeJob.stage}</span> ({activeJob.progressPct || 0}%)
+            Progress: <span className="font-mono text-white">{activeJob.progressPct || 0}%</span> ({activeJob.stage || "queued"})
           </div>
           <div className="h-2 bg-[#0D0F14] rounded overflow-hidden">
             <div className="h-full bg-[#1D4ED8] transition-all" style={{ width: `${activeJob.progressPct || 8}%` }} />
           </div>
           {activeJob.status === "completed" && (
-            <div className="pt-2">
-              <Link href="/dashboard/clips" className="text-xs font-mono text-[#86EFAC] hover:underline">
-                Processing complete — Open My Clips →
+            <div className="pt-1 flex items-center justify-between text-xs">
+              <span className="text-emerald-400">Your clips are ready below and also saved in My Clips.</span>
+              <Link href="/dashboard/clips" className="font-mono text-[#93C5FD] hover:underline">
+                View All in My Clips →
               </Link>
             </div>
           )}
-          {activeJob.lastError && <p className="text-xs text-red-400">{activeJob.lastError}</p>}
+          {(activeJob.error || activeJob.lastError) && (
+            <p className="text-xs text-red-300">{activeJob.error || activeJob.lastError}</p>
+          )}
+        </section>
+      )}
+
+      {/* Generated Clips Inline Results (with First-Frame Video Preview) */}
+      {generatedClips.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-white">Generated Clips ({generatedClips.length})</h2>
+              <p className="text-xs text-[#8F98AD]">
+                Auto-deletes 24h after download (or 72h if unused). Reload anytime and find them in My Clips.
+              </p>
+            </div>
+            <Link href="/dashboard/clips" className="text-xs font-mono text-[#60A5FA] hover:underline">
+              Open My Clips →
+            </Link>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {generatedClips.map((c) => (
+              <div key={c.id} className="bg-[#141821] border border-[#232938] rounded-xl overflow-hidden flex flex-col justify-between">
+                {c.previewUrl ? (
+                  <div className="aspect-[9/12] bg-black relative">
+                    <video
+                      src={`${c.previewUrl}#t=0.1`}
+                      controls
+                      preload="metadata"
+                      playsInline
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="aspect-[9/12] bg-[#0D0F14] flex items-center justify-center text-xs font-mono text-[#8F98AD]">
+                    Preview ready in My Clips
+                  </div>
+                )}
+
+                <div className="p-4 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px] font-mono text-[#8F98AD]">
+                    <span>{c.duration ? `${c.duration}s` : "Short"}</span>
+                    <span>{formatHoursLeft(c.expiresAt)}</span>
+                  </div>
+                  <h3 className="font-semibold text-sm text-white line-clamp-2">{c.title}</h3>
+                  {c.hook && <p className="text-xs text-[#93C5FD] line-clamp-2">{c.hook}</p>}
+                </div>
+
+                <div className="px-4 py-3 border-t border-[#232938] bg-[#11141C] flex items-center justify-between text-xs">
+                  <Link
+                    href={`/dashboard/editor?jobId=${c.jobId}&clipIndex=${c.clipIndex}`}
+                    className="font-medium text-[#93C5FD] hover:underline"
+                  >
+                    Edit Clip
+                  </Link>
+                  <button
+                    onClick={() => handleDownload(c)}
+                    className="px-3 py-1 rounded bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cos-keep-white font-medium"
+                  >
+                    Download
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       )}
     </main>
@@ -264,7 +389,7 @@ function AIStudioContent() {
 
 export default function AIStudioPage() {
   return (
-    <Suspense fallback={<main className="p-8 bg-[#0D0F14] flex-1 text-xs font-mono text-[#8F98AD]">Loading AI Studio...</main>}>
+    <Suspense fallback={<main className="p-8 bg-[#0D0F14] flex-1 text-xs font-mono text-[#8F98AD]">Loading AI Clip Generator...</main>}>
       <AIStudioContent />
     </Suspense>
   );
