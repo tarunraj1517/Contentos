@@ -75,11 +75,85 @@ function computeDeterministicExpiry(currentExpiresAt, billingCycle, now = new Da
   return new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
 }
 
+
+function verifyRazorpayPaymentSignature({ orderId, paymentId, signature, keySecret }) {
+  if (!orderId || !paymentId || !signature || !keySecret) return false;
+  const expected = crypto
+    .createHmac("sha256", keySecret)
+    .update(`${orderId}|${paymentId}`)
+    .digest("hex");
+  const a = Buffer.from(expected, "hex");
+  const b = Buffer.from(String(signature), "hex");
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+async function createLiveRazorpayOrder({ user, quote, keyId, keySecret }) {
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+  const receipt = `cos_${String(user._id).slice(-8)}_${Date.now()}`.slice(0, 40);
+  const resp = await fetch("https://api.razorpay.com/v1/orders", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      amount: quote.amountSmallestUnit,
+      currency: quote.currency,
+      receipt,
+      notes: {
+        userId: String(user._id),
+        userEmail: String(user.email || ""),
+        plan: quote.plan,
+        billingCycle: quote.billingCycle,
+      },
+    }),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data.id) {
+    throw new Error(data?.error?.description || `Razorpay order creation failed (${resp.status})`);
+  }
+  return data;
+}
+
+async function createLiveStripeCheckoutSession({ user, quote, secretKey, frontendUrl }) {
+  const baseUrl = String(frontendUrl || "http://localhost:3000").replace(/\/+$/, "");
+  const params = new URLSearchParams();
+  params.set("mode", "payment");
+  params.set("success_url", `${baseUrl}/dashboard/billing?checkout=success`);
+  params.set("cancel_url", `${baseUrl}/dashboard/billing?checkout=cancelled`);
+  if (user.email) params.set("customer_email", user.email);
+  params.set("line_items[0][price_data][currency]", quote.currency.toLowerCase());
+  params.set("line_items[0][price_data][unit_amount]", String(quote.amountSmallestUnit));
+  params.set("line_items[0][price_data][product_data][name]", `ContentOS ${quote.plan.toUpperCase()} (${quote.billingCycle})`);
+  params.set("line_items[0][quantity]", "1");
+  params.set("metadata[userId]", String(user._id));
+  params.set("metadata[plan]", quote.plan);
+  params.set("metadata[billingCycle]", quote.billingCycle);
+
+  const resp = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: params.toString(),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data.id) {
+    throw new Error(data?.error?.message || `Stripe session creation failed (${resp.status})`);
+  }
+  return data;
+}
+
 module.exports = {
   PLAN_CATALOG,
   resolveGateway,
   getServerPrice,
+  verifyRazorpayPaymentSignature,
   verifyRazorpayWebhookSignature,
   verifyStripeWebhookSignature,
+  createLiveRazorpayOrder,
+  createLiveStripeCheckoutSession,
   computeDeterministicExpiry,
 };

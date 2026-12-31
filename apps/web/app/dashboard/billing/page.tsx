@@ -50,6 +50,20 @@ function formatPrice(amountSmallest: number | undefined, currency: "INR" | "USD"
     : `$${major.toLocaleString("en-US")}`;
 }
 
+
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") return resolve(false);
+    if ((window as any).Razorpay) return resolve(true);
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export default function BillingPage() {
   const [summary, setSummary] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -70,6 +84,11 @@ export default function BillingPage() {
       .finally(() => setLoading(false));
   }, []);
 
+  async function refreshSummary() {
+    const fresh = await api.billing.summary();
+    setSummary(fresh);
+  }
+
   async function handleCheckout(planId: string) {
     setBusyPlan(planId);
     setError("");
@@ -80,10 +99,44 @@ export default function BillingPage() {
         window.location.href = res.checkoutUrl;
         return;
       }
-      if (res.configured && res.provider === "razorpay" && res.keyId) {
-        setNotice(
-          `Your checkout session (${formatPrice(res.quote?.amountSmallestUnit, "INR")}) is ready. Complete payment to activate your plan immediately.`
-        );
+      if (res.configured && res.provider === "razorpay" && res.keyId && res.order?.id) {
+        const loaded = await loadRazorpayScript();
+        if (!loaded || !(window as any).Razorpay) {
+          throw new Error("Could not load the payment popup. Please check your internet connection and try again.");
+        }
+        const planMeta = PAID_PLANS.find((p) => p.id === planId);
+        const rzp = new (window as any).Razorpay({
+          key: res.keyId,
+          amount: res.order.amount,
+          currency: res.order.currency || "INR",
+          name: "ContentOS",
+          description: `${planMeta?.name || planId} Plan (${cycle === "yearly" ? "Yearly" : "Monthly"})`,
+          order_id: res.order.id,
+          prefill: {
+            name: res.prefill?.name || "",
+            email: res.prefill?.email || "",
+          },
+          theme: { color: "#1D4ED8" },
+          handler: async (paymentRes: any) => {
+            try {
+              await api.billing.verifyRazorpay({
+                razorpay_order_id: paymentRes.razorpay_order_id,
+                razorpay_payment_id: paymentRes.razorpay_payment_id,
+                razorpay_signature: paymentRes.razorpay_signature,
+                plan: planId,
+                billingCycle: cycle,
+              });
+              await refreshSummary();
+              setNotice(`Payment successful! Your ${planMeta?.name || planId} plan is now active.`);
+            } catch (verifyErr: any) {
+              setError(verifyErr.message || "Payment received, but activation is pending. Please refresh or contact support.");
+            }
+          },
+        });
+        rzp.on("payment.failed", () => {
+          setError("Payment was not completed. No charges were applied — please try again.");
+        });
+        rzp.open();
       } else {
         setNotice(
           "Online checkout is currently being finalized for this region. Please try again shortly or reach out via Contact Support for instant activation."

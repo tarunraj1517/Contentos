@@ -194,6 +194,13 @@ export const api = {
     summary: () => request<any>("/api/billing/summary"),
     checkout: (body: { plan: string; billingCycle: "monthly" | "yearly"; currency: "INR" | "USD" }) =>
       request<any>("/api/billing/checkout", { method: "POST", body: JSON.stringify(body) }),
+    verifyRazorpay: (body: {
+      razorpay_order_id: string;
+      razorpay_payment_id: string;
+      razorpay_signature: string;
+      plan: string;
+      billingCycle: "monthly" | "yearly";
+    }) => request<any>("/api/billing/verify/razorpay", { method: "POST", body: JSON.stringify(body) }),
   },
   admin: {
     overview: () => request<any>("/api/admin/overview"),
