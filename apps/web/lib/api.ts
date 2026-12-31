@@ -106,4 +106,22 @@ export const api = {
     remove: (id: string) =>
       request<{ deleted: boolean }>(`/api/brand-kits/${id}`, { method: "DELETE" }),
   },
+  calendar: {
+    list: () => request<{ posts: any[] }>("/api/calendar"),
+    create: (body: Record<string, any>) =>
+      request<{ post: any }>("/api/calendar", { method: "POST", body: JSON.stringify(body) }),
+    update: (id: string, body: Record<string, any>) =>
+      request<{ post: any }>(`/api/calendar/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+    remove: (id: string) =>
+      request<{ deleted: boolean }>(`/api/calendar/${id}`, { method: "DELETE" }),
+  },
+  workspace: {
+    analytics: () => request<any>("/api/workspace/analytics"),
+    media: () => request<any>("/api/workspace/media"),
+    platformCaptions: (body: { title: string; hook?: string; tone?: string }) =>
+      request<any>("/api/workspace/platform-captions", { method: "POST", body: JSON.stringify(body) }),
+    team: () => request<any>("/api/workspace/team"),
+    inviteMember: (body: { email: string; role: string }) =>
+      request<any>("/api/workspace/team/invite", { method: "POST", body: JSON.stringify(body) }),
+  },
 };

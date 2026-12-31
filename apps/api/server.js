@@ -10,6 +10,8 @@ const Project = require("./models/Project");
 const ClipJob = require("./models/Clip");
 const BrandKit = require("./models/BrandKit");
 const JobQueue = require("./models/JobQueue");
+const ScheduledPost = require("./models/ScheduledPost");
+const Team = require("./models/Team");
 const Payment = require("./models/Payment");
 const Subscription = require("./models/Subscription");
 const AdminLog = require("./models/AdminLog");
@@ -25,6 +27,8 @@ const createProjectsRouter = require("./routes/projects");
 const createJobsRouter = require("./routes/jobs");
 const createClipsRouter = require("./routes/clips");
 const createBrandKitsRouter = require("./routes/brandKits");
+const createCalendarRouter = require("./routes/calendar");
+const createWorkspaceRouter = require("./routes/workspace");
 const createBillingRouter = require("./routes/billing");
 
 const app = express();
@@ -93,6 +97,8 @@ app.use("/api/projects", createProjectsRouter({ User, Project, ClipJob, JobQueue
 app.use("/api/jobs", createJobsRouter({ User, Project, ClipJob, JobQueue, getPresignedUploadUrl }));
 app.use("/api/clips", createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl }));
 app.use("/api/brand-kits", createBrandKitsRouter({ User, BrandKit }));
+app.use("/api/calendar", createCalendarRouter({ User, ScheduledPost }));
+app.use("/api/workspace", createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Team }));
 
 app.get("/api/overview", requireAuth(User), async (req, res, next) => {
   try {

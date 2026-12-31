@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const MemberSchema = new mongoose.Schema(
   {
     email: { type: String, required: true, lowercase: true, trim: true },
-    role: { type: String, enum: ["member"], default: "member" },
+    role: { type: String, enum: ["owner", "admin", "editor", "viewer", "member"], default: "editor" },
     status: { type: String, enum: ["invited", "active"], default: "invited" },
     invitedAt: { type: Date, default: Date.now },
     joinedAt: { type: Date, default: null },
