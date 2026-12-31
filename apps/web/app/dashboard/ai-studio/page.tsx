@@ -547,7 +547,7 @@ export default function AiStudioPage() {
                 </span>
                 <span className="text-[11px] text-[#8F98AD]">Tap any style to preview live above</span>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
                 {CAPTION_STYLES.map((style) => {
                   const selected = style.id === captionStyle;
                   const samplePre = language === "Hindi" ? "क्लिप" : "CLIP";
@@ -559,7 +559,7 @@ export default function AiStudioPage() {
                       onClick={() => setCaptionStyle(style.id)}
                       className={`text-left rounded-xl p-2.5 bg-[#0D0F14] border transition ${
                         selected
-                          ? "border-[#3B82F6] ring-2 ring-[#3B82F6]/30"
+                          ? "border-[#3B82F6] ring-2 ring-[#3B82F6]/35"
                           : "border-[#232938] hover:border-[#3B82F6]/50"
                       }`}
                     >
@@ -578,9 +578,9 @@ export default function AiStudioPage() {
                           {samplePre} <span style={{ color: style.accent }}>{sampleWord}</span>
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-medium text-white truncate">{style.name}</span>
-                        {selected && <span className="text-[10px] font-mono text-[#60A5FA] shrink-0">Active</span>}
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-medium text-white leading-snug">{style.name}</span>
+                        {selected && <span className="w-2 h-2 rounded-full bg-[#3B82F6] shrink-0" aria-label="Selected" />}
                       </div>
                     </button>
                   );
@@ -727,32 +727,40 @@ export default function AiStudioPage() {
           </button>
         </div>
 
-        {activeJob && (
-          <div className="bg-[#0D0F14] border border-[#232938] rounded-xl p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-white font-medium">
-                {activeJob.status === "completed"
-                  ? "Clips ready! Shown below and saved to My Clips."
-                  : activeJob.status === "failed"
-                    ? "We couldn't finish processing this video. Please try again."
-                    : `Processing with ${activeStyle.name} (${language}) captions...`}
-              </span>
-              <span className="font-mono text-[#60A5FA]">{activeJob.progress ?? 15}%</span>
+        {activeJob && (() => {
+          const pct =
+            activeJob.status === "completed"
+              ? 100
+              : Math.max(8, Number(activeJob.progressPct ?? activeJob.progress ?? 10));
+          return (
+            <div className="bg-[#0D0F14] border border-[#232938] rounded-xl p-4 space-y-2.5">
+              <div className="flex items-center justify-between text-xs gap-2">
+                <span className="text-white font-medium">
+                  {activeJob.status === "completed"
+                    ? "Clips ready! Shown below and saved to My Clips."
+                    : activeJob.status === "failed"
+                      ? activeJob.error || "We couldn't finish processing this video. Please try again."
+                      : `Processing (${activeJob.stage || "working"}) with ${activeStyle.name} · ${language}...`}
+                </span>
+                <span className={`font-mono shrink-0 ${activeJob.status === "completed" ? "text-emerald-400" : "text-[#60A5FA]"}`}>
+                  {pct}%
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-[#1F2937] overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    activeJob.status === "failed"
+                      ? "bg-red-500"
+                      : activeJob.status === "completed"
+                        ? "bg-emerald-500"
+                        : "bg-[#3B82F6]"
+                  }`}
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
             </div>
-            <div className="h-2 rounded-full bg-[#1F2937] overflow-hidden">
-              <div
-                className={`h-full transition-all duration-300 ${
-                  activeJob.status === "failed"
-                    ? "bg-red-500"
-                    : activeJob.status === "completed"
-                      ? "bg-emerald-500"
-                      : "bg-[#3B82F6]"
-                }`}
-                style={{ width: `${activeJob.progress ?? 15}%` }}
-              />
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </form>
 
       {/* SECTION 3: INLINE GENERATED CLIPS (ALSO SAVED IN MY CLIPS) */}

@@ -8,65 +8,84 @@ if (!fs.existsSync(DOWNLOAD_DIR)) {
   fs.mkdirSync(DOWNLOAD_DIR, { recursive: true });
 }
 
-// Basic sanity check so we don't hand garbage to yt-dlp
 function isValidYoutubeUrl(url) {
   return /^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//.test(url);
 }
 
-function downloadYoutube(url) {
+function runYtDlp(args, timeout = 5 * 60 * 1000) {
   return new Promise((resolve, reject) => {
-    if (!isValidYoutubeUrl(url)) {
-      return reject(new Error("Invalid YouTube URL"));
-    }
+    execFile("yt-dlp", args, { maxBuffer: 1024 * 1024 * 50, timeout }, (error, stdout, stderr) => {
+      if (error) return reject(new Error(stderr || error.message));
+      resolve(stdout || "");
+    });
+  });
+}
 
-    // Unique id per request avoids race conditions when multiple
-    // downloads run at the same time (folder-scan approach was unsafe).
-    const jobId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-    const outputTemplate = path.join(DOWNLOAD_DIR, `${jobId}.%(ext)s`);
+async function downloadYoutube(url) {
+  if (!isValidYoutubeUrl(url)) {
+    throw new Error("Invalid YouTube URL");
+  }
 
-    // execFile + args array (NOT exec + string) so the URL can never be
-    // interpreted as shell syntax, no matter what characters it contains.
-    const args = [
-      "-f", "bestvideo[height<=1080]+bestaudio/best[height<=1080]",
+  const jobId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const outputTemplate = path.join(DOWNLOAD_DIR, `${jobId}.%(ext)s`);
+  const expected = path.join(DOWNLOAD_DIR, `${jobId}.mp4`);
+  const cookiesPath = process.env.YTDLP_COOKIES_FILE || path.join(__dirname, "cookies.txt");
+  const hasCookies = fs.existsSync(cookiesPath);
+
+  const attempts = [
+    // Attempt 1: Android + iOS client (most reliable on EC2 IPs without bot-check)
+    [
+      "--force-ipv4",
+      "--geo-bypass",
+      "--extractor-args", "youtube:player_client=android,ios,web_safari",
+      "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]/best",
       "--merge-output-format", "mp4",
       "--no-playlist",
       "-o", outputTemplate,
-    ];
+    ],
+    // Attempt 2: Default web client with cookies (if present) and simple mp4 fallback
+    [
+      "--force-ipv4",
+      "--geo-bypass",
+      "-f", "best[height<=1080]/best",
+      "--merge-output-format", "mp4",
+      "--no-playlist",
+      "-o", outputTemplate,
+    ],
+  ];
 
-    // YouTube's bot-detection blocks plain requests ("Sign in to confirm
-    // you're not a bot"). Passing real cookies fixes this. Export a
-    // cookies.txt from a logged-in browser session and place it here.
-    const cookiesPath = process.env.YTDLP_COOKIES_FILE || path.join(__dirname, "cookies.txt");
-    if (fs.existsSync(cookiesPath)) {
-      args.push("--cookies", cookiesPath);
-    }
-
+  let lastErr = null;
+  for (const baseArgs of attempts) {
+    const args = [...baseArgs];
+    if (hasCookies) args.push("--cookies", cookiesPath);
     args.push(url);
+    try {
+      await runYtDlp(args);
+      if (fs.existsSync(expected)) return expected;
+    } catch (err) {
+      lastErr = err;
+      console.warn("[yt-dlp] Attempt failed, trying fallback:", String(err.message || "").slice(0, 220));
+    }
+  }
 
-    execFile("yt-dlp", args, { maxBuffer: 1024 * 1024 * 50 }, (error, stdout, stderr) => {
-      if (error) {
-        return reject(new Error(stderr || error.message));
-      }
-
-      const expected = path.join(DOWNLOAD_DIR, `${jobId}.mp4`);
-      if (!fs.existsSync(expected)) {
-        return reject(new Error("Download finished but MP4 file not found"));
-      }
-
-      resolve(expected);
-    });
-  });
+  throw new Error(
+    lastErr?.message ||
+      "YouTube download blocked on server. Please add a fresh cookies.txt on EC2 or upload the MP4 directly."
+  );
 }
 
 function getVideoTitle(url) {
   return new Promise((resolve) => {
     const cookiesPath = process.env.YTDLP_COOKIES_FILE || path.join(__dirname, "cookies.txt");
-    const args = ["--skip-download", "--print", "%(title)s"];
+    const args = [
+      "--force-ipv4",
+      "--extractor-args", "youtube:player_client=android,ios,web_safari",
+      "--skip-download",
+      "--print", "%(title)s",
+    ];
     if (fs.existsSync(cookiesPath)) args.push("--cookies", cookiesPath);
     args.push(url);
 
-    // Best-effort — if this fails for any reason, fall back to the URL
-    // itself rather than blocking the whole pipeline over a missing title.
     execFile("yt-dlp", args, { maxBuffer: 1024 * 1024 * 5, timeout: 20000 }, (error, stdout) => {
       const title = (stdout || "").trim().split("\n")[0];
       resolve(error || !title ? null : title);

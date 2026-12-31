@@ -48,7 +48,7 @@ if (!fs.existsSync(DOWNLOAD_DIR)) fs.mkdirSync(DOWNLOAD_DIR, { recursive: true }
 
 // Longest uploaded video each plan may process (the website already checks YouTube links itself,
 // it can't probe an uploaded object, so uploads are checked here). Referral cuts use "starter".
-const PLAN_MAX_MIN = { starter: 40, pro: 70, agency: 120 };
+const PLAN_MAX_MIN = { creator: 120, starter: 40, pro: 70, agency: 120 };
 const UPLOAD_EXT = new Set([".mp4", ".mov", ".webm", ".mkv", ".m4v"]);
 
 // ── Live progress back to the website ───────────────────────────────────────
@@ -81,7 +81,7 @@ function clipTranscript(words, segments) {
 // YouTube URL or uploaded file -> transcribe -> AI clip picks -> render clips (+ caption-free masters)
 // -> upload each to S3 as soon as it is ready -> return signed URLs.
 app.post("/analyze-video", internalAuth, async (req, res) => {
-  const { url, sourceKey, sourceType, captionSettings, brandKit, plan, referralCut = false, watermark = false, jobId, progressPath } = req.body || {};
+  const { url, sourceKey, sourceType, captionSettings, brandKit, plan, clipCount, referralCut = false, watermark = false, jobId, progressPath } = req.body || {};
   const isUpload = sourceType === "upload" || (!url && !!sourceKey);
   const language = captionSettings?.language || "hindi";
   const procPlan = PLAN_MAX_MIN[plan] ? plan : "starter";
@@ -151,6 +151,13 @@ app.post("/analyze-video", internalAuth, async (req, res) => {
         console.warn(`[${runId}] logo skipped:`, e.message);
         safeUnlink(logoFile); logoFile = undefined;
       }
+    }
+
+    const requestedClipCount = Math.max(0, Math.min(8, Number(clipCount || 0)));
+    if (requestedClipCount > 0 && Array.isArray(analysis.clips) && analysis.clips.length > requestedClipCount) {
+      analysis.clips = [...analysis.clips]
+        .sort((a, b) => Number(b.viralScore || 0) - Number(a.viralScore || 0))
+        .slice(0, requestedClipCount);
     }
 
     console.log(`[${runId}] rendering ${analysis.clips.length} clip(s)...`);
