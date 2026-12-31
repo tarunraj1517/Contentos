@@ -21,6 +21,18 @@ function runYtDlp(args, timeout = 5 * 60 * 1000) {
   });
 }
 
+function resolveCookiesPath() {
+  const candidates = [
+    process.env.YTDLP_COOKIES_FILE,
+    path.join(__dirname, "cookies.txt"),
+    path.join(process.env.HOME || "", "cookies.txt"),
+  ].filter(Boolean);
+  for (const p of candidates) {
+    if (fs.existsSync(p) && fs.statSync(p).size > 20) return p;
+  }
+  return null;
+}
+
 async function downloadYoutube(url) {
   if (!isValidYoutubeUrl(url)) {
     throw new Error("Invalid YouTube URL");
@@ -29,36 +41,46 @@ async function downloadYoutube(url) {
   const jobId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const outputTemplate = path.join(DOWNLOAD_DIR, `${jobId}.%(ext)s`);
   const expected = path.join(DOWNLOAD_DIR, `${jobId}.mp4`);
-  const cookiesPath = process.env.YTDLP_COOKIES_FILE || path.join(__dirname, "cookies.txt");
-  const hasCookies = fs.existsSync(cookiesPath);
+  const cookiesPath = resolveCookiesPath();
 
-  const attempts = [
-    // Attempt 1: Android + iOS client (most reliable on EC2 IPs without bot-check)
-    [
+  const attempts = [];
+
+  // When cookies.txt is present, run the proven ReelScribe web client FIRST
+  // (android_vr/ios clients skip cookies in yt-dlp)
+  if (cookiesPath) {
+    console.log(`[yt-dlp] Using cookies file: ${cookiesPath}`);
+    attempts.push([
       "--force-ipv4",
-      "--geo-bypass",
-      "--extractor-args", "youtube:player_client=android_vr,tv_embedded,mweb,ios",
-      "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]/best",
+      "--cookies", cookiesPath,
+      "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=1080]+bestaudio/best[height<=1080]/best",
       "--merge-output-format", "mp4",
       "--no-playlist",
       "-o", outputTemplate,
-    ],
-    // Attempt 2: Default web client with cookies (if present) and simple mp4 fallback
-    [
+    ]);
+    attempts.push([
       "--force-ipv4",
-      "--geo-bypass",
+      "--cookies", cookiesPath,
       "-f", "best[height<=1080]/best",
       "--merge-output-format", "mp4",
       "--no-playlist",
       "-o", outputTemplate,
-    ],
-  ];
+    ]);
+  }
+
+  // Cookie-less fallback clients
+  attempts.push([
+    "--force-ipv4",
+    "--geo-bypass",
+    "--extractor-args", "youtube:player_client=android_vr,tv_embedded,mweb,ios",
+    "-f", "bestvideo[height<=1080][ext=mp4]+bestaudio[ext=m4a]/best[height<=1080][ext=mp4]/best[height<=1080]/best",
+    "--merge-output-format", "mp4",
+    "--no-playlist",
+    "-o", outputTemplate,
+  ]);
 
   let lastErr = null;
   for (const baseArgs of attempts) {
-    const args = [...baseArgs];
-    if (hasCookies) args.push("--cookies", cookiesPath);
-    args.push(url);
+    const args = [...baseArgs, url];
     try {
       await runYtDlp(args);
       if (fs.existsSync(expected)) return expected;
@@ -70,20 +92,19 @@ async function downloadYoutube(url) {
 
   throw new Error(
     lastErr?.message ||
-      "YouTube download blocked on server. Please add a fresh cookies.txt on EC2 or upload the MP4 directly."
+      "YouTube download blocked on server. Please place cookies.txt in apps/worker/cookies.txt on EC2 or upload the MP4 directly."
   );
 }
 
 function getVideoTitle(url) {
   return new Promise((resolve) => {
-    const cookiesPath = process.env.YTDLP_COOKIES_FILE || path.join(__dirname, "cookies.txt");
-    const args = [
-      "--force-ipv4",
-      "--extractor-args", "youtube:player_client=android_vr,tv_embedded,mweb,ios",
-      "--skip-download",
-      "--print", "%(title)s",
-    ];
-    if (fs.existsSync(cookiesPath)) args.push("--cookies", cookiesPath);
+    const cookiesPath = resolveCookiesPath();
+    const args = ["--force-ipv4", "--skip-download", "--print", "%(title)s"];
+    if (cookiesPath) {
+      args.push("--cookies", cookiesPath);
+    } else {
+      args.push("--extractor-args", "youtube:player_client=android_vr,tv_embedded,mweb,ios");
+    }
     args.push(url);
 
     execFile("yt-dlp", args, { maxBuffer: 1024 * 1024 * 5, timeout: 20000 }, (error, stdout) => {
