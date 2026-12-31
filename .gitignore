@@ -11,5 +11,5 @@ cookies.txt
 downloads/
 uploads/*
 !uploads/.gitkeep
-clips/
+apps/worker/clips/
 .DS_Store
