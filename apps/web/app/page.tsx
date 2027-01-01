@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { ShowcaseReels } from "../components/ShowcaseReels";
+import { SiteFooter } from "../components/SiteFooter";
 
 const PLANS = [
   {
@@ -126,7 +127,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="max-w-6xl w-full mx-auto px-4 sm:px-6 pt-10 sm:pt-14 pb-20 space-y-20 flex-1">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-10 sm:pt-14 pb-20 space-y-20 flex-1">
         {/* Hero Split Bento */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           <div className="lg:col-span-7 cos-panel rounded-xl p-6 sm:p-8 flex flex-col justify-between gap-8">
@@ -362,22 +363,7 @@ export default function HomePage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t py-6" style={{ borderColor: "var(--border)" }}>
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs cos-muted">
-          <span className="cos-mono">ContentOS © 2027</span>
-          <div className="flex items-center gap-5">
-            <Link href="/privacy" className="hover:underline">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:underline">
-              Terms
-            </Link>
-            <Link href="/contact" className="hover:underline">
-              Contact
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

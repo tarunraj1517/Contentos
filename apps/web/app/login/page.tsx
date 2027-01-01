@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "../../lib/api";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { SiteFooter } from "../../components/SiteFooter";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -27,7 +28,8 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col justify-between px-4 py-6">
+    <div className="min-h-screen flex flex-col">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-10 gap-6">
       <div className="max-w-md w-full mx-auto flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2 font-semibold text-sm tracking-tight">
           <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
@@ -102,7 +104,8 @@ export default function LoginPage() {
         </div>
       </div>
 
-      <div className="text-center cos-mono text-[11px] cos-muted">ContentOS © 2027</div>
+            </div>
+      <SiteFooter />
     </div>
   );
 }

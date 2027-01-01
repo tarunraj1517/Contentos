@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { SiteFooter } from "../../components/SiteFooter";
 
 export default function ContactPage() {
   const [name, setName] = useState("");
@@ -17,130 +18,145 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="cos-public min-h-screen bg-[#F9F8F6] text-[#111318]">
-      <header className="border-b border-[#E4E2DC] bg-[#F9F8F6]">
-        <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="font-semibold tracking-tight text-lg text-[#111318]">
-            ContentOS
+    <div className="min-h-screen flex flex-col">
+      <header
+        className="sticky top-0 z-40 border-b backdrop-blur-md"
+        style={{
+          backgroundColor: "color-mix(in srgb, var(--bg) 88%, transparent)",
+          borderColor: "var(--border)",
+        }}
+      >
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+          <Link href="/" className="flex items-center gap-2.5 font-semibold text-sm tracking-tight">
+            <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
+              C/
+            </span>
+            <span>ContentOS</span>
+            <span className="text-xs cos-muted">/</span>
+            <span className="cos-mono text-xs cos-muted">contact</span>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <ThemeToggle variant="public" />
-            <Link href="/dashboard" className="text-sm text-[#1D4ED8] hover:underline">
-              Open Workspace
+            <Link href="/dashboard" className="px-3.5 py-1.5 rounded-md cos-btn-primary text-xs font-semibold">
+              Workspace →
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-6 py-16 grid grid-cols-1 md:grid-cols-5 gap-10">
-        <div className="md:col-span-2 space-y-4">
-          <p className="text-xs font-mono uppercase tracking-widest text-[#1D4ED8]">Support</p>
-          <h1
-            className="text-4xl tracking-tight text-[#111318]"
-            style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
-          >
-            Contact ContentOS
-          </h1>
-          <p className="text-sm text-[#525866] leading-relaxed">
-            Need help with billing, Agency onboarding, custom limits, or render troubleshooting? Send a message and our
-            team will respond within one business day.
-          </p>
-          <div className="pt-4 border-t border-[#E4E2DC] space-y-2 text-xs text-[#525866]">
-            <p>
-              <span className="font-medium text-[#111318]">Billing & Plans:</span> ₹ (Razorpay) & $ (Stripe)
-            </p>
-            <p>
-              <span className="font-medium text-[#111318]">Legal:</span>{" "}
-              <Link href="/privacy" className="underline">
-                Privacy Policy
-              </Link>{" "}
-              ·{" "}
-              <Link href="/terms" className="underline">
-                Terms of Service
-              </Link>
-            </p>
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+          <div className="lg:col-span-2 cos-panel rounded-xl p-6 space-y-5">
+            <div>
+              <span className="cos-mono text-[11px] uppercase tracking-wider text-emerald-500">Support · /contact</span>
+              <h1 className="text-2xl sm:text-3xl font-bold cos-tight mt-1.5">Contact Us.</h1>
+              <p className="text-sm cos-muted mt-1.5">
+                Need help with billing, Agency onboarding, or render issues? Our team responds within one business day.
+              </p>
+            </div>
+
+            <div className="pt-4 border-t space-y-3 text-xs" style={{ borderColor: "var(--border)" }}>
+              <div className="flex items-center justify-between">
+                <span className="cos-muted">Billing</span>
+                <span className="cos-mono">Razorpay (₹) · Stripe ($)</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="cos-muted">Response SLA</span>
+                <span className="cos-mono text-emerald-500">&lt; 24 hours</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="cos-muted">Worker Region</span>
+                <span className="cos-mono">ap-south-1 (Mumbai)</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-3 cos-panel rounded-xl p-6">
+            {submitted ? (
+              <div className="py-10 text-center space-y-3">
+                <span className="inline-flex w-10 h-10 rounded-full cos-panel-2 items-center justify-center cos-mono text-emerald-500 text-sm">
+                  OK
+                </span>
+                <h2 className="text-base font-bold cos-tight">Message received.</h2>
+                <p className="text-xs cos-muted max-w-sm mx-auto">
+                  Ticket logged under &ldquo;{topic}&rdquo;. We will reply to {email} within 24 hours.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSubmitted(false);
+                    setName("");
+                    setEmail("");
+                    setMessage("");
+                  }}
+                  className="px-4 py-2 rounded-lg cos-panel-2 cos-mono text-xs hover:opacity-80"
+                >
+                  Send another message
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="space-y-1.5">
+                    <label className="block cos-mono text-[11px] uppercase tracking-wider cos-muted">Name</label>
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      required
+                      placeholder="Your name"
+                      className="w-full px-3 py-2 rounded-lg cos-panel-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="block cos-mono text-[11px] uppercase tracking-wider cos-muted">Email</label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      placeholder="you@studio.in"
+                      className="w-full px-3 py-2 rounded-lg cos-panel-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block cos-mono text-[11px] uppercase tracking-wider cos-muted">Topic</label>
+                  <select
+                    value={topic}
+                    onChange={(e) => setTopic(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg cos-panel-2 text-sm"
+                  >
+                    <option value="Billing & Plans">Billing & Plans</option>
+                    <option value="Render or Upload Issue">Render or Upload Issue</option>
+                    <option value="Agency Onboarding">Agency Onboarding</option>
+                    <option value="Account & Privacy Request">Account & Privacy Request</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block cos-mono text-[11px] uppercase tracking-wider cos-muted">Message</label>
+                  <textarea
+                    rows={4}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
+                    required
+                    placeholder="Tell us what you need help with..."
+                    className="w-full px-3 py-2 rounded-lg cos-panel-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500 resize-none"
+                  />
+                </div>
+
+                <button type="submit" className="w-full sm:w-auto px-5 py-2.5 rounded-lg cos-btn-primary text-xs font-semibold">
+                  Send Message →
+                </button>
+              </form>
+            )}
           </div>
         </div>
-
-        <div className="md:col-span-3">
-          {submitted ? (
-            <div className="p-6 rounded-xl bg-white border border-[#E4E2DC] space-y-3">
-              <p className="text-xs font-mono uppercase tracking-wider text-emerald-700">Message Received</p>
-              <h2 className="text-lg font-semibold text-[#111318]">Thanks for reaching out, {name || "Creator"}.</h2>
-              <p className="text-sm text-[#525866]">
-                We have logged your {topic.toLowerCase()} inquiry for <span className="text-[#111318]">{email}</span>.
-              </p>
-              <button
-                onClick={() => {
-                  setSubmitted(false);
-                  setMessage("");
-                }}
-                className="text-sm text-[#1D4ED8] hover:underline"
-              >
-                Send another message
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="p-6 rounded-xl bg-white border border-[#E4E2DC] space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-[#525866] mb-1">YOUR NAME</label>
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                  placeholder="Alex"
-                  className="w-full px-3 py-2 rounded-md border border-[#D4D1C9] text-sm focus:outline-none focus:border-[#1D4ED8]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[#525866] mb-1">EMAIL ADDRESS</label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  placeholder="you@domain.com"
-                  className="w-full px-3 py-2 rounded-md border border-[#D4D1C9] text-sm focus:outline-none focus:border-[#1D4ED8]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[#525866] mb-1">TOPIC</label>
-                <select
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md border border-[#D4D1C9] text-sm bg-white"
-                >
-                  <option>Billing & Plans</option>
-                  <option>Technical Support</option>
-                  <option>Agency / Enterprise Seats</option>
-                  <option>Privacy / Data Request</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-[#525866] mb-1">MESSAGE</label>
-                <textarea
-                  rows={4}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  required
-                  placeholder="Tell us how we can help..."
-                  className="w-full px-3 py-2 rounded-md border border-[#D4D1C9] text-sm focus:outline-none focus:border-[#1D4ED8]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="cos-primary-btn w-full py-2.5 rounded-md bg-[#111318] hover:bg-[#232938] text-white text-sm font-medium transition-colors"
-              >
-                Send Message
-              </button>
-            </form>
-          )}
-        </div>
       </main>
+
+      <SiteFooter />
     </div>
   );
 }

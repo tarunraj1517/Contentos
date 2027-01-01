@@ -1,68 +1,86 @@
 import Link from "next/link";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { SiteFooter } from "../../components/SiteFooter";
 
 export default function PrivacyPolicyPage() {
   return (
-    <div className="cos-public min-h-screen bg-[#F9F8F6] text-[#111318]">
-      <header className="border-b border-[#E4E2DC] bg-[#F9F8F6]">
-        <div className="max-w-4xl mx-auto px-6 h-16 flex items-center justify-between">
-          <Link href="/" className="font-semibold tracking-tight text-lg text-[#111318]">
-            ContentOS
+    <div className="min-h-screen flex flex-col">
+      <header
+        className="sticky top-0 z-40 border-b backdrop-blur-md"
+        style={{
+          backgroundColor: "color-mix(in srgb, var(--bg) 88%, transparent)",
+          borderColor: "var(--border)",
+        }}
+      >
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+          <Link href="/" className="flex items-center gap-2.5 font-semibold text-sm tracking-tight">
+            <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
+              C/
+            </span>
+            <span>ContentOS</span>
+            <span className="text-xs cos-muted">/</span>
+            <span className="cos-mono text-xs cos-muted">privacy</span>
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <ThemeToggle variant="public" />
-            <Link href="/dashboard" className="text-sm text-[#1D4ED8] hover:underline">
-              Open Workspace
+            <Link href="/dashboard" className="px-3.5 py-1.5 rounded-md cos-btn-primary text-xs font-semibold">
+              Workspace →
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-6 py-16 space-y-8">
-        <div>
-          <p className="text-xs font-mono uppercase tracking-widest text-[#1D4ED8]">Legal</p>
-          <h1
-            className="text-4xl mt-2 tracking-tight text-[#111318]"
-            style={{ fontFamily: '"Instrument Serif", Georgia, serif' }}
-          >
-            Privacy Policy
-          </h1>
-          <p className="text-sm text-[#525866] mt-2">Effective Date: December 2026</p>
-        </div>
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        <article className="cos-panel rounded-xl p-6 sm:p-8 space-y-6">
+          <div className="border-b pb-5" style={{ borderColor: "var(--border)" }}>
+            <span className="cos-mono text-[11px] uppercase tracking-wider text-emerald-500">Legal · /privacy</span>
+            <h1 className="text-2xl sm:text-3xl font-bold cos-tight mt-1.5">Privacy Policy.</h1>
+            <p className="text-sm cos-muted mt-1">Effective Date: January 2027 · How ContentOS handles and auto-deletes your media.</p>
+          </div>
 
-        <section className="space-y-4 text-sm text-[#374151] leading-relaxed">
-          <h2 className="text-base font-semibold text-[#111318]">1. Information We Collect</h2>
-          <p>
-            When you create a ContentOS account, we collect your name, email address, hashed authentication
-            credentials, workspace preferences, and billing metadata. When you upload videos or provide video links for
-            clipping, those files are stored in encrypted object storage solely to process your requested edits and
-            exports.
-          </p>
+          <div className="space-y-5 text-sm leading-relaxed">
+            <section className="space-y-1.5">
+              <h2 className="font-semibold">1. Information We Collect</h2>
+              <p className="cos-muted">
+                When you create a ContentOS account, we store your name, email address, hashed password, workspace
+                preferences, and billing metadata. Videos you upload or import are stored in encrypted AWS S3{" "}
+                <span className="cos-mono">(eu-north-1)</span> solely to render your clips and captions.
+              </p>
+            </section>
 
-          <h2 className="text-base font-semibold text-[#111318] pt-2">2. How We Use Your Content</h2>
-          <p>
-            Uploaded media and generated clips are processed strictly to deliver AI moment detection, Auto Captions,
-            Brand Kit overlays, and video rendering inside your workspace. We do not sell your media or personal data to
-            third parties.
-          </p>
+            <section className="space-y-1.5">
+              <h2 className="font-semibold">2. Automatic Media Retention (24h / 72h)</h2>
+              <p className="cos-muted">
+                To protect creator privacy and keep cloud storage clean, exported clips are automatically deleted from
+                S3 <strong>24 hours after download</strong>, or <strong>72 hours after creation</strong> if unused.
+                Brand Kit assets remain saved until you remove them.
+              </p>
+            </section>
 
-          <h2 className="text-base font-semibold text-[#111318] pt-2">3. Payments & Third-Party Processors</h2>
-          <p>
-            Subscription payments are processed securely by Razorpay (INR) and Stripe (USD). ContentOS does not store
-            raw credit card numbers or banking credentials on its servers.
-          </p>
+            <section className="space-y-1.5">
+              <h2 className="font-semibold">3. Payments & Third-Party Processors</h2>
+              <p className="cos-muted">
+                Subscriptions are processed securely by Razorpay (INR) and Stripe (USD). ContentOS never stores raw card
+                numbers, UPI PINs, or banking credentials on its servers.
+              </p>
+            </section>
 
-          <h2 className="text-base font-semibold text-[#111318] pt-2">4. Data Retention & Deletion</h2>
-          <p>
-            You may delete projects, clips, and brand assets directly from your workspace at any time. To request full
-            account deletion or data export, contact us through the{" "}
-            <Link href="/contact" className="text-[#1D4ED8] underline">
-              Contact Support
-            </Link>{" "}
-            page.
-          </p>
-        </section>
+            <section className="space-y-1.5">
+              <h2 className="font-semibold">4. Your Content Rights & Account Deletion</h2>
+              <p className="cos-muted">
+                We never sell your media or train third-party models on your uploaded videos. You can delete projects,
+                clips, or brand assets anytime from your workspace, or request full account deletion through{" "}
+                <Link href="/contact" className="underline" style={{ color: "var(--text)" }}>
+                  Contact Support
+                </Link>
+                .
+              </p>
+            </section>
+          </div>
+        </article>
       </main>
+
+      <SiteFooter />
     </div>
   );
 }

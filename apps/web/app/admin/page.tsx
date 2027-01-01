@@ -3,12 +3,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "../../lib/api";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { SiteFooter } from "../../components/SiteFooter";
 
 export default function AdminControlCentrePage() {
   const [overview, setOverview] = useState<any>(null);
   const [errorsList, setErrorsList] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [jobs, setJobs] = useState<any[]>([]);
+  const [tab, setTab] = useState<"errors" | "users" | "jobs">("errors");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [forbidden, setForbidden] = useState(false);
@@ -62,7 +64,7 @@ export default function AdminControlCentrePage() {
     try {
       await api.admin.updateUser(userId, { plan });
       setUsers((prev) => prev.map((u) => (u._id === userId ? { ...u, plan } : u)));
-      setNotice("User plan updated and logged.");
+      setNotice("User plan updated.");
     } catch (err: any) {
       setError(err.message || "Failed to update user plan.");
     }
@@ -90,253 +92,371 @@ export default function AdminControlCentrePage() {
 
   if (forbidden) {
     return (
-      <div className="cos-workspace min-h-screen bg-[#0D0F14] text-[#F3F4F6] flex items-center justify-center p-6">
-        <div className="max-w-md w-full p-6 rounded-xl bg-[#141821] border border-[#232938] space-y-4">
-          <p className="text-xs font-mono uppercase tracking-widest text-red-400">403 Restricted</p>
-          <h1 className="text-xl font-semibold text-white">Admin Access Required</h1>
-          <p className="text-sm text-[#8F98AD]">
-            This Control Centre is isolated from the Creator Workspace and accessible only to accounts with the{" "}
-            <code className="text-white">admin</code> role.
-          </p>
-          <Link
-            href="/dashboard"
-            className="inline-block px-4 py-2 rounded-md bg-[#1D4ED8] text-sm font-medium text-white cos-keep-white"
-          >
-            Return to Creator Workspace
-          </Link>
-        </div>
+      <div className="min-h-screen flex flex-col">
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="max-w-md w-full p-6 rounded-xl cos-panel space-y-4">
+            <p className="text-xs cos-mono uppercase tracking-widest text-red-400">403 Restricted</p>
+            <h1 className="text-xl font-bold cos-tight">Admin Access Required.</h1>
+            <p className="text-sm cos-muted">
+              This Control Centre is accessible only to accounts with the{" "}
+              <code className="cos-mono">admin</code> role.
+            </p>
+            <Link href="/dashboard" className="inline-block px-4 py-2 rounded-lg cos-btn-primary text-xs font-semibold">
+              Return to Workspace →
+            </Link>
+          </div>
+        </main>
+        <SiteFooter />
       </div>
     );
   }
 
   return (
-    <div className="cos-workspace min-h-screen bg-[#0D0F14] text-[#F3F4F6]">
-      <header className="h-14 px-6 border-b border-[#232938] bg-[#11141C] flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="font-semibold text-sm tracking-tight text-white">CONTENTOS</span>
-          <span className="px-2 py-0.5 rounded bg-red-500/15 border border-red-500/30 text-[10px] font-mono uppercase text-red-300">
-            Admin Control Centre
-          </span>
-        </div>
-        <div className="flex items-center gap-3">
-          <ThemeToggle variant="workspace" />
-          <Link href="/dashboard" className="text-xs text-[#8F98AD] hover:text-white">
-            Back to Workspace
-          </Link>
+    <div className="min-h-screen flex flex-col">
+      <header
+        className="sticky top-0 z-40 border-b backdrop-blur-md"
+        style={{
+          backgroundColor: "color-mix(in srgb, var(--bg) 88%, transparent)",
+          borderColor: "var(--border)",
+        }}
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Link href="/" className="flex items-center gap-2 font-semibold text-sm tracking-tight">
+              <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
+                C/
+              </span>
+              <span>ContentOS</span>
+            </Link>
+            <span className="text-xs cos-muted">/</span>
+            <span className="px-2 py-0.5 rounded cos-panel-2 cos-mono text-[10px] uppercase text-red-400">
+              admin
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <ThemeToggle variant="workspace" />
+            <Link href="/dashboard" className="px-3 py-1.5 rounded-md cos-panel cos-mono text-[11px] cos-muted">
+              Workspace
+            </Link>
+            <button
+              type="button"
+              onClick={() => loadAll(search)}
+              className="px-3.5 py-1.5 rounded-md cos-btn-primary text-xs font-semibold"
+            >
+              Refresh
+            </button>
+          </div>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto p-6 md:p-8 space-y-8">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-7 sm:py-9 space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-bold cos-tight">Admin Control.</h1>
+            <p className="text-sm cos-muted mt-1">
+              Infrastructure health, live error triage, user plans, and EC2 queue.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 cos-mono text-[11px]">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cos-panel">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Render API
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cos-panel">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              EC2 ap-south-1
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cos-panel">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              S3 eu-north-1
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg cos-panel">
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  overview?.dbState === 1 ? "bg-emerald-500" : "bg-amber-500"
+                }`}
+              />
+              MongoDB
+            </span>
+          </div>
+        </div>
+
         {error && (
-          <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-300">{error}</div>
+          <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-400">
+            {error}
+          </div>
         )}
         {notice && (
-          <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-300">
+          <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-400">
             {notice}
           </div>
         )}
 
         {loading ? (
-          <div className="p-6 rounded-xl bg-[#141821] border border-[#232938] text-sm text-[#8F98AD]">
+          <div className="p-6 rounded-xl cos-panel text-xs cos-muted cos-mono">
             Loading Admin telemetry...
           </div>
         ) : (
           <>
-            {/* KPI Row */}
-            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            <section className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
               {[
                 { label: "Total Users", value: overview?.totalUsers ?? 0 },
-                { label: "Paid Subscribers", value: overview?.paidUsers ?? 0 },
+                { label: "Paid Active", value: overview?.paidUsers ?? 0 },
                 { label: "Active Projects", value: overview?.activeProjects ?? 0 },
-                { label: "Open Errors", value: overview?.unresolvedErrors ?? 0 },
-                { label: "Database", value: overview?.dbState === 1 ? "HEALTHY" : "DEGRADED" },
+                { label: "Open Errors", value: overview?.unresolvedErrors ?? 0, danger: (overview?.unresolvedErrors ?? 0) > 0 },
+                { label: "Database", value: overview?.dbState === 1 ? "HEALTHY" : "DEGRADED", ok: overview?.dbState === 1 },
               ].map((card) => (
-                <div key={card.label} className="p-5 rounded-xl bg-[#141821] border border-[#232938]">
-                  <p className="text-xs uppercase tracking-wider text-[#8F98AD]">{card.label}</p>
-                  <p className="text-2xl font-semibold text-white mt-2 font-mono">{card.value}</p>
-                </div>
-              ))}
-            </div>
-
-            {/* Live Technical Error Monitor (Admin Only) */}
-            <section className="p-5 rounded-xl bg-[#141821] border border-[#232938] space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-medium text-white uppercase tracking-wider">
-                    Live Technical Error Monitor
-                  </h2>
-                  <p className="text-xs text-[#8F98AD] mt-0.5">
-                    All API, EC2 worker, billing, and client errors are routed here while users see clean English notices.
+                <div key={card.label} className="cos-panel rounded-xl p-4">
+                  <span className="cos-mono text-[10px] uppercase tracking-wider cos-muted">{card.label}</span>
+                  <p
+                    className={`cos-mono text-2xl font-semibold mt-2 ${
+                      card.danger ? "text-red-400" : card.ok ? "text-emerald-500" : ""
+                    }`}
+                  >
+                    {card.value}
                   </p>
                 </div>
-                <button
-                  onClick={() => loadAll(search)}
-                  className="px-3 py-1.5 rounded-md bg-[#0D0F14] border border-[#232938] text-xs text-[#C5CCD9] hover:text-white"
-                >
-                  Refresh
-                </button>
-              </div>
+              ))}
+            </section>
 
-              {errorsList.length === 0 ? (
-                <p className="text-sm text-[#8F98AD]">No technical errors recorded.</p>
-              ) : (
-                <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
-                  {errorsList.map((ev) => (
-                    <div
-                      key={ev._id}
-                      className={`p-3.5 rounded-lg border text-xs space-y-1.5 ${
-                        ev.resolved
-                          ? "bg-[#0D0F14]/50 border-[#232938] opacity-65"
-                          : "bg-[#0D0F14] border-red-500/30"
-                      }`}
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="px-2 py-0.5 rounded bg-red-500/15 text-red-300 font-mono uppercase text-[10px]">
-                            {ev.source} · {ev.statusCode}
-                          </span>
-                          <span className="font-mono text-[#C5CCD9]">
-                            {ev.method} {ev.route || "—"}
-                          </span>
-                          {ev.userEmail && <span className="text-[#8F98AD]">({ev.userEmail})</span>}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[#8F98AD]">
-                            {ev.createdAt ? new Date(ev.createdAt).toLocaleString() : ""}
-                          </span>
-                          {!ev.resolved ? (
-                            <button
-                              onClick={() => handleResolveError(ev._id)}
-                              className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300"
+            {/* Section Tabs */}
+            <div className="inline-flex p-0.5 rounded-lg cos-panel">
+              <button
+                type="button"
+                onClick={() => setTab("errors")}
+                className={`px-3.5 py-1.5 rounded-md text-xs font-medium ${
+                  tab === "errors" ? "cos-btn-primary" : "cos-muted"
+                }`}
+              >
+                Error Triage ({overview?.unresolvedErrors ?? 0})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("users")}
+                className={`px-3.5 py-1.5 rounded-md text-xs font-medium ${
+                  tab === "users" ? "cos-btn-primary" : "cos-muted"
+                }`}
+              >
+                Users & Plans ({users.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("jobs")}
+                className={`px-3.5 py-1.5 rounded-md text-xs font-medium ${
+                  tab === "jobs" ? "cos-btn-primary" : "cos-muted"
+                }`}
+              >
+                Worker Queue ({jobs.length})
+              </button>
+            </div>
+
+            {tab === "errors" && (
+              <section className="cos-panel rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+                  <h2 className="text-sm font-semibold">Live Technical Error Monitor</h2>
+                  <p className="text-xs cos-muted mt-0.5">
+                    Internal stack traces route here while creators see clean English notices.
+                  </p>
+                </div>
+                <div className="p-4 space-y-3">
+                  {errorsList.length === 0 ? (
+                    <p className="p-6 text-center text-xs cos-muted">All clear — no technical errors recorded.</p>
+                  ) : (
+                    errorsList.map((ev) => (
+                      <div
+                        key={ev._id}
+                        className={`p-4 rounded-xl border space-y-2 ${ev.resolved ? "cos-panel-2 opacity-65" : "cos-panel"}`}
+                        style={{ borderColor: ev.resolved ? "var(--border)" : "rgba(239,68,68,0.35)" }}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`px-2 py-0.5 rounded cos-mono text-[10px] uppercase ${
+                                ev.resolved ? "cos-panel cos-muted" : "bg-red-500/15 text-red-400"
+                              }`}
                             >
-                              Resolve
-                            </button>
-                          ) : (
-                            <span className="text-emerald-400 font-mono">RESOLVED</span>
-                          )}
+                              {ev.source} · {ev.statusCode}
+                            </span>
+                            <span className="cos-mono font-medium">
+                              {ev.method} {ev.route || "—"}
+                            </span>
+                            {ev.userEmail && <span className="cos-muted">({ev.userEmail})</span>}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="cos-mono text-[11px] cos-muted">
+                              {ev.createdAt ? new Date(ev.createdAt).toLocaleString() : ""}
+                            </span>
+                            {!ev.resolved ? (
+                              <button
+                                type="button"
+                                onClick={() => handleResolveError(ev._id)}
+                                className="px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-400 cos-mono text-[11px]"
+                              >
+                                Resolve
+                              </button>
+                            ) : (
+                              <span className="cos-mono text-[11px] text-emerald-500">RESOLVED</span>
+                            )}
+                          </div>
                         </div>
+                        <p className="cos-mono text-xs text-red-400 break-words">{ev.technicalMessage}</p>
+                        {ev.userMessage && (
+                          <p className="text-xs cos-muted">Shown to user: &ldquo;{ev.userMessage}&rdquo;</p>
+                        )}
                       </div>
-                      <p className="font-mono text-red-300 break-words">{ev.technicalMessage}</p>
-                      {ev.userMessage && (
-                        <p className="text-[#8F98AD]">Shown to user: &ldquo;{ev.userMessage}&rdquo;</p>
-                      )}
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
-              )}
-            </section>
+              </section>
+            )}
 
-            {/* User Management */}
-            <section className="p-5 rounded-xl bg-[#141821] border border-[#232938] space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h2 className="text-sm font-medium text-white uppercase tracking-wider">User Management</h2>
-                <div className="flex gap-2">
-                  <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Filter by email or name..."
-                    className="px-3 py-1.5 rounded-md bg-[#0D0F14] border border-[#232938] text-xs text-white"
-                  />
-                  <button
-                    onClick={() => loadAll(search)}
-                    className="px-3 py-1.5 rounded-md bg-[#1D4ED8] text-xs font-medium text-white cos-keep-white"
-                  >
-                    Search
-                  </button>
+            {tab === "users" && (
+              <section className="cos-panel rounded-xl overflow-hidden">
+                <div
+                  className="px-5 py-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  <h2 className="text-sm font-semibold">User Management</h2>
+                  <div className="flex gap-2">
+                    <input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Filter by email or name..."
+                      className="px-3 py-1.5 rounded-lg cos-panel-2 text-xs w-full sm:w-60 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => loadAll(search)}
+                      className="px-3 py-1.5 rounded-lg cos-btn-primary text-xs font-semibold"
+                    >
+                      Search
+                    </button>
+                  </div>
                 </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#232938] text-[#8F98AD] uppercase">
-                      <th className="py-2 pr-4">User</th>
-                      <th className="py-2 pr-4">Plan</th>
-                      <th className="py-2 pr-4">Minutes Used</th>
-                      <th className="py-2">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#232938]">
-                    {users.map((u) => (
-                      <tr key={u._id}>
-                        <td className="py-3 pr-4">
-                          <p className="text-white font-medium">{u.name}</p>
-                          <p className="text-[#8F98AD]">{u.email}</p>
-                        </td>
-                        <td className="py-3 pr-4">
-                          <select
-                            value={u.plan || "free"}
-                            onChange={(e) => handlePlanChange(u._id, e.target.value)}
-                            className="px-2 py-1 rounded bg-[#0D0F14] border border-[#232938] text-xs text-white"
-                          >
-                            <option value="free">Free</option>
-                            <option value="creator">Creator</option>
-                            <option value="pro">Pro</option>
-                            <option value="agency">Agency</option>
-                          </select>
-                        </td>
-                        <td className="py-3 pr-4 font-mono text-[#C5CCD9]">
-                          {u.processingMinutesUsedMonth || 0} min
-                        </td>
-                        <td className="py-3">
-                          <button
-                            onClick={() => handleSuspendToggle(u._id, Boolean(u.isSuspended))}
-                            className={`px-2.5 py-1 rounded border text-xs ${
-                              u.isSuspended
-                                ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300"
-                                : "bg-red-500/10 border-red-500/30 text-red-300"
-                            }`}
-                          >
-                            {u.isSuspended ? "Unsuspend" : "Suspend"}
-                          </button>
-                        </td>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr
+                        className="border-b cos-mono text-[10px] uppercase tracking-wider cos-muted"
+                        style={{ borderColor: "var(--border)" }}
+                      >
+                        <th className="py-3 px-5 font-medium">User</th>
+                        <th className="py-3 px-4 font-medium">Plan</th>
+                        <th className="py-3 px-4 font-medium">Status</th>
+                        <th className="py-3 px-5 font-medium text-right">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-
-            {/* Job Queue Monitor */}
-            <section className="p-5 rounded-xl bg-[#141821] border border-[#232938] space-y-4">
-              <h2 className="text-sm font-medium text-white uppercase tracking-wider">Recent Processing Queue</h2>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-[#232938] text-[#8F98AD] uppercase">
-                      <th className="py-2 pr-4">Job ID</th>
-                      <th className="py-2 pr-4">Type</th>
-                      <th className="py-2 pr-4">Status</th>
-                      <th className="py-2 pr-4">Technical Error</th>
-                      <th className="py-2">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#232938]">
-                    {jobs.map((j) => (
-                      <tr key={j._id}>
-                        <td className="py-2.5 pr-4 font-mono text-[#C5CCD9]">{j.jobId || j._id}</td>
-                        <td className="py-2.5 pr-4 text-white">{j.type}</td>
-                        <td className="py-2.5 pr-4 uppercase font-mono text-[#C5CCD9]">{j.status}</td>
-                        <td className="py-2.5 pr-4 text-red-300 max-w-xs truncate">{j.error || "—"}</td>
-                        <td className="py-2.5">
-                          {j.status === "failed" && (
-                            <button
-                              onClick={() => handleRetryJob(j._id)}
-                              className="px-2.5 py-1 rounded bg-[#1D4ED8] text-white cos-keep-white text-xs"
+                    </thead>
+                    <tbody>
+                      {users.map((u) => (
+                        <tr
+                          key={u._id}
+                          className="border-b last:border-b-0"
+                          style={{ borderColor: "var(--border)" }}
+                        >
+                          <td className="py-3.5 px-5">
+                            <p className="font-medium">{u.name || "Unnamed"}</p>
+                            <p className="cos-muted">{u.email}</p>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <select
+                              value={u.plan || "free"}
+                              onChange={(e) => handlePlanChange(u._id, e.target.value)}
+                              className="px-2.5 py-1 rounded-md cos-panel-2 cos-mono text-[11px] uppercase"
                             >
-                              Retry
+                              <option value="free">Unpaid</option>
+                              <option value="creator">Creator</option>
+                              <option value="pro">Pro</option>
+                              <option value="agency">Agency</option>
+                            </select>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`cos-mono text-[11px] ${
+                                u.isSuspended ? "text-red-400" : "text-emerald-500"
+                              }`}
+                            >
+                              {u.isSuspended ? "SUSPENDED" : "ACTIVE"}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleSuspendToggle(u._id, Boolean(u.isSuspended))}
+                              className="px-2.5 py-1 rounded-md cos-panel-2 cos-mono text-[11px] hover:opacity-80"
+                            >
+                              {u.isSuspended ? "Unsuspend" : "Suspend"}
                             </button>
-                          )}
-                        </td>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
+
+            {tab === "jobs" && (
+              <section className="cos-panel rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+                  <h2 className="text-sm font-semibold">EC2 Worker Queue</h2>
+                  <p className="text-xs cos-muted mt-0.5">FFmpeg + Faster-Whisper jobs running on ap-south-1.</p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr
+                        className="border-b cos-mono text-[10px] uppercase tracking-wider cos-muted"
+                        style={{ borderColor: "var(--border)" }}
+                      >
+                        <th className="py-3 px-5 font-medium">Job</th>
+                        <th className="py-3 px-4 font-medium">Type</th>
+                        <th className="py-3 px-4 font-medium">Status</th>
+                        <th className="py-3 px-5 font-medium text-right">Action</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+                    </thead>
+                    <tbody>
+                      {jobs.map((j) => (
+                        <tr
+                          key={j._id}
+                          className="border-b last:border-b-0"
+                          style={{ borderColor: "var(--border)" }}
+                        >
+                          <td className="py-3.5 px-5">
+                            <p className="cos-mono">{j._id}</p>
+                            {j.error && <p className="cos-mono text-[11px] text-red-400 mt-0.5">{j.error}</p>}
+                          </td>
+                          <td className="py-3.5 px-4 cos-mono cos-muted">{j.type}</td>
+                          <td className="py-3.5 px-4">
+                            <span className="px-2 py-0.5 rounded cos-panel-2 cos-mono text-[10px] uppercase">
+                              {j.status}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-5 text-right">
+                            {j.status === "failed" ? (
+                              <button
+                                type="button"
+                                onClick={() => handleRetryJob(j._id)}
+                                className="px-2.5 py-1 rounded-md cos-btn-primary cos-mono text-[11px] font-semibold"
+                              >
+                                Retry →
+                              </button>
+                            ) : (
+                              <span className="cos-mono cos-muted">—</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
           </>
         )}
       </main>
+
+      <SiteFooter />
     </div>
   );
 }

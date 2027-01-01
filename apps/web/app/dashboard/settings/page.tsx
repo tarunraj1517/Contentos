@@ -25,7 +25,7 @@ export default function SettingsPage() {
         setName(res.user?.name || "");
         setCurrency(res.user?.currencyPreference === "USD" ? "USD" : "INR");
       })
-      .catch((err) => setError(err.message || "Unable to load your account settings."));
+      .catch((err) => setError(err.message || "Unable to load account settings."));
   }, []);
 
   async function handleSaveProfile(e: React.FormEvent) {
@@ -36,9 +36,9 @@ export default function SettingsPage() {
     try {
       const res = await api.auth.updateProfile({ name: name.trim(), currencyPreference: currency });
       setUser(res.user);
-      setNotice("Profile settings saved.");
+      setNotice("Profile saved.");
     } catch (err: any) {
-      setError(err.message || "Could not save profile settings.");
+      setError(err.message || "Could not save profile.");
     } finally {
       setSavingProfile(false);
     }
@@ -53,7 +53,7 @@ export default function SettingsPage() {
       await api.auth.changePassword({ currentPassword, newPassword });
       setCurrentPassword("");
       setNewPassword("");
-      setNotice("Password updated successfully.");
+      setNotice("Password updated.");
     } catch (err: any) {
       setError(err.message || "Could not update password.");
     } finally {
@@ -68,60 +68,69 @@ export default function SettingsPage() {
   }
 
   return (
-    <main className="p-6 md:p-8 max-w-4xl w-full space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <main className="p-5 sm:p-8 max-w-3xl w-full mx-auto space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">Account Settings</h1>
-          <p className="text-sm text-[#8F98AD] mt-1">Manage your profile, currency preference, password, and session.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold cos-tight">Settings.</h1>
+          <p className="text-sm cos-muted mt-1">Profile, currency, and security.</p>
         </div>
         <button
           type="button"
           onClick={handleSignOut}
           disabled={signingOut}
-          className="px-4 py-2 rounded-md border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-xs font-medium text-red-300 transition-colors"
+          className="px-3.5 py-2 rounded-lg border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-xs font-medium text-red-400 transition-colors"
         >
-          {signingOut ? "Signing Out..." : "Sign Out"}
+          {signingOut ? "Signing out..." : "Sign out"}
         </button>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-300">{error}</div>
+        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-400">{error}</div>
       )}
       {notice && (
-        <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-sm text-emerald-300">
+        <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-400">
           {notice}
         </div>
       )}
 
-      <form onSubmit={handleSaveProfile} className="p-5 rounded-xl bg-[#141821] border border-[#232938] space-y-4">
-        <h2 className="text-sm font-medium text-white uppercase tracking-wider">Account Profile</h2>
+      <form onSubmit={handleSaveProfile} className="p-5 rounded-xl cos-panel space-y-4">
+        <h2 className="text-xs font-semibold cos-mono uppercase tracking-wider cos-muted">Profile</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs text-[#8F98AD] mb-1.5">DISPLAY NAME</label>
+          <div className="space-y-1.5">
+            <label htmlFor="set-name" className="block text-xs font-medium">
+              Display name
+            </label>
             <input
+              id="set-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
               minLength={2}
-              className="w-full px-3 py-2 rounded-md bg-[#0D0F14] border border-[#232938] text-sm text-white"
+              className="w-full px-3 py-2 rounded-lg cos-panel-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
-          <div>
-            <label className="block text-xs text-[#8F98AD] mb-1.5">EMAIL ADDRESS</label>
+          <div className="space-y-1.5">
+            <label htmlFor="set-email" className="block text-xs font-medium">
+              Email
+            </label>
             <input
+              id="set-email"
               value={user?.email || ""}
               disabled
-              className="w-full px-3 py-2 rounded-md bg-[#0D0F14]/60 border border-[#232938] text-sm text-[#8F98AD]"
+              className="w-full px-3 py-2 rounded-lg cos-panel-2 text-sm cos-muted opacity-75"
             />
           </div>
         </div>
 
-        <div className="max-w-xs">
-          <label className="block text-xs text-[#8F98AD] mb-1.5">PREFERRED CURRENCY</label>
+        <div className="max-w-xs space-y-1.5">
+          <label htmlFor="set-currency" className="block text-xs font-medium">
+            Preferred currency
+          </label>
           <select
+            id="set-currency"
             value={currency}
             onChange={(e) => setCurrency(e.target.value === "USD" ? "USD" : "INR")}
-            className="w-full px-3 py-2 rounded-md bg-[#0D0F14] border border-[#232938] text-sm text-white"
+            className="w-full px-3 py-2 rounded-lg cos-panel-2 text-sm focus:outline-none"
           >
             <option value="INR">₹ (INR)</option>
             <option value="USD">$ (USD)</option>
@@ -131,64 +140,67 @@ export default function SettingsPage() {
         <button
           type="submit"
           disabled={savingProfile}
-          className="px-4 py-2 rounded-md bg-[#1D4ED8] hover:bg-[#1E40AF] text-sm font-medium text-white cos-keep-white disabled:opacity-50"
+          className="px-4 py-2 rounded-lg cos-btn-primary text-xs font-semibold disabled:opacity-50"
         >
-          {savingProfile ? "Saving..." : "Save Profile"}
+          {savingProfile ? "Saving..." : "Save changes"}
         </button>
       </form>
 
-      <form onSubmit={handleChangePassword} className="p-5 rounded-xl bg-[#141821] border border-[#232938] space-y-4">
-        <h2 className="text-sm font-medium text-white uppercase tracking-wider">Password & Security</h2>
+      <form onSubmit={handleChangePassword} className="p-5 rounded-xl cos-panel space-y-4">
+        <h2 className="text-xs font-semibold cos-mono uppercase tracking-wider cos-muted">Security</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs text-[#8F98AD] mb-1.5">CURRENT PASSWORD</label>
+          <div className="space-y-1.5">
+            <label htmlFor="cur-pass" className="block text-xs font-medium">
+              Current password
+            </label>
             <input
+              id="cur-pass"
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               required
-              className="w-full px-3 py-2 rounded-md bg-[#0D0F14] border border-[#232938] text-sm text-white"
+              className="w-full px-3 py-2 rounded-lg cos-panel-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
-          <div>
-            <label className="block text-xs text-[#8F98AD] mb-1.5">NEW PASSWORD (MIN 8 CHARS)</label>
+          <div className="space-y-1.5">
+            <label htmlFor="new-pass" className="block text-xs font-medium">
+              New password
+            </label>
             <input
+              id="new-pass"
               type="password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
               minLength={8}
-              className="w-full px-3 py-2 rounded-md bg-[#0D0F14] border border-[#232938] text-sm text-white"
+              className="w-full px-3 py-2 rounded-lg cos-panel-2 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
         </div>
         <button
           type="submit"
           disabled={savingPassword}
-          className="px-4 py-2 rounded-md bg-[#1A202E] hover:bg-[#232938] border border-[#2E3648] text-sm font-medium text-white disabled:opacity-50"
+          className="px-4 py-2 rounded-lg cos-panel-2 text-xs font-semibold hover:opacity-85 disabled:opacity-50"
         >
-          {savingPassword ? "Updating..." : "Update Password"}
+          {savingPassword ? "Updating..." : "Update password"}
         </button>
       </form>
 
-      <div className="p-5 rounded-xl bg-[#141821] border border-[#232938] flex flex-wrap items-center justify-between gap-4 text-xs text-[#8F98AD]">
+      <div className="p-4 rounded-xl cos-panel flex flex-wrap items-center justify-between gap-3 text-xs cos-muted">
         <div className="flex flex-wrap gap-4">
-          <Link href="/privacy" className="hover:text-white">
-            Privacy Policy
+          <Link href="/privacy" className="hover:underline">
+            Privacy
           </Link>
-          <Link href="/terms" className="hover:text-white">
-            Terms of Service
+          <Link href="/terms" className="hover:underline">
+            Terms
           </Link>
-          <Link href="/contact" className="hover:text-white">
-            Contact Support
+          <Link href="/contact" className="hover:underline">
+            Support
           </Link>
         </div>
         {user?.role === "admin" && (
-          <Link
-            href="/admin"
-            className="px-3 py-1.5 rounded bg-[#1D4ED8]/20 border border-[#1D4ED8]/40 text-white font-mono"
-          >
-            Open Admin Control Centre
+          <Link href="/admin" className="px-3 py-1.5 rounded-md cos-panel-2 cos-mono text-emerald-400">
+            Admin Console →
           </Link>
         )}
       </div>

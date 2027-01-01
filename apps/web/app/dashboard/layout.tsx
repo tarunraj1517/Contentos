@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api } from "../../lib/api";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { SiteFooter } from "../../components/SiteFooter";
 
 const NAV_WORKSPACE = [
   { label: "Overview", href: "/dashboard" },
@@ -174,7 +175,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           </div>
         )}
-        {children}
+        <div className="flex-1">{children}</div>
+        <SiteFooter compact />
       </div>
     </div>
   );

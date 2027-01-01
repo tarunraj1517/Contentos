@@ -6,25 +6,23 @@ const PAID_PLANS = [
   {
     id: "creator",
     name: "Creator",
-    tagline: "Solo creators publishing daily shorts",
-    popular: true,
+    tagline: "Solo creators publishing daily reels",
     features: [
-      "120 processing minutes / month (2 hrs video)",
+      "120 min / month",
       "1080p clean export (zero watermark)",
-      "20 GB storage · 2 concurrent jobs",
-      "English, Hindi & Hinglish Auto Captions",
-      "Brand Kit & Post Planner",
+      "2 concurrent jobs · 1 seat",
+      "English, Hindi & Hinglish captions",
     ],
   },
   {
     id: "pro",
     name: "Pro",
     tagline: "Active channels & production teams",
+    popular: true,
     features: [
-      "450 processing minutes / month (7.5 hrs video)",
+      "450 min / month",
       "1080p clean export (zero watermark)",
-      "100 GB storage · 4 concurrent jobs",
-      "3 Team Members seats",
+      "4 concurrent jobs · 3 team seats",
       "All Creator features included",
     ],
   },
@@ -33,11 +31,10 @@ const PAID_PLANS = [
     name: "Agency",
     tagline: "Multi-channel agencies & studios",
     features: [
-      "1,500 processing minutes / month (25 hrs video)",
+      "1,500 min / month",
       "1080p priority queue (zero watermark)",
-      "500 GB storage · 8 concurrent jobs",
-      "15 Team Members seats",
-      "Dedicated multi-brand workflows",
+      "8 concurrent jobs · 15 team seats",
+      "Multi-brand workflows",
     ],
   },
 ];
@@ -49,7 +46,6 @@ function formatPrice(amountSmallest: number | undefined, currency: "INR" | "USD"
     ? `₹${major.toLocaleString("en-IN")}`
     : `$${major.toLocaleString("en-US")}`;
 }
-
 
 function loadRazorpayScript(): Promise<boolean> {
   return new Promise((resolve) => {
@@ -80,7 +76,7 @@ export default function BillingPage() {
         setSummary(res);
         if (res?.currencyPreference === "USD") setCurrency("USD");
       })
-      .catch((err) => setError(err.message || "Unable to load your subscription details right now."))
+      .catch((err) => setError(err.message || "Unable to load subscription details."))
       .finally(() => setLoading(false));
   }, []);
 
@@ -102,7 +98,7 @@ export default function BillingPage() {
       if (res.configured && res.provider === "razorpay" && res.keyId && res.order?.id) {
         const loaded = await loadRazorpayScript();
         if (!loaded || !(window as any).Razorpay) {
-          throw new Error("Could not load the payment popup. Please check your internet connection and try again.");
+          throw new Error("Could not load the payment popup. Please check your connection.");
         }
         const planMeta = PAID_PLANS.find((p) => p.id === planId);
         const rzp = new (window as any).Razorpay({
@@ -116,7 +112,7 @@ export default function BillingPage() {
             name: res.prefill?.name || "",
             email: res.prefill?.email || "",
           },
-          theme: { color: "#1D4ED8" },
+          theme: { color: "#09090B" },
           handler: async (paymentRes: any) => {
             try {
               await api.billing.verifyRazorpay({
@@ -127,23 +123,21 @@ export default function BillingPage() {
                 billingCycle: cycle,
               });
               await refreshSummary();
-              setNotice(`Payment successful! Your ${planMeta?.name || planId} plan is now active.`);
+              setNotice(`Payment successful. Your ${planMeta?.name || planId} plan is now active.`);
             } catch (verifyErr: any) {
-              setError(verifyErr.message || "Payment received, but activation is pending. Please refresh or contact support.");
+              setError(verifyErr.message || "Payment received, activation pending. Please refresh.");
             }
           },
         });
         rzp.on("payment.failed", () => {
-          setError("Payment was not completed. No charges were applied — please try again.");
+          setError("Payment was not completed. No charges were applied.");
         });
         rzp.open();
       } else {
-        setNotice(
-          "Online checkout is currently being finalized for this region. Please try again shortly or reach out via Contact Support for instant activation."
-        );
+        setNotice("Online checkout is being finalized for this region. Contact support for activation.");
       }
     } catch (err: any) {
-      setError(err.message || "Unable to start checkout right now. Please try again in a moment.");
+      setError(err.message || "Unable to start checkout right now.");
     } finally {
       setBusyPlan("");
     }
@@ -156,59 +150,43 @@ export default function BillingPage() {
   const pctMin = limitMin > 0 ? Math.min(100, Math.round((usedMin / limitMin) * 100)) : 0;
 
   return (
-    <main className="p-6 md:p-8 max-w-6xl w-full space-y-8">
+    <main className="p-5 sm:p-8 max-w-6xl w-full mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-white">Plans & Billing</h1>
-          <p className="text-sm text-[#8F98AD] mt-1">
-            Every plan includes 1080p watermark-free exports and English, Hindi, and Hinglish Auto Captions.
-          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold cos-tight">Billing.</h1>
+          <p className="text-sm cos-muted mt-1">Manage your plan, minutes, and invoices.</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Currency selector"
-            className="inline-flex rounded-full bg-[#141821] border border-[#232938] p-1 text-sm font-medium"
-          >
+        <div className="flex items-center gap-2">
+          <div role="group" aria-label="Currency selector" className="inline-flex rounded-md cos-panel-2 p-0.5 cos-mono text-xs">
             <button
               type="button"
               onClick={() => setCurrency("INR")}
-              aria-label="Switch currency to INR"
-              className={`w-9 h-7 rounded-full flex items-center justify-center transition-colors ${
-                currency === "INR" ? "bg-[#1D4ED8] text-white cos-keep-white" : "text-[#8F98AD] hover:text-white"
-              }`}
+              className={`px-2.5 py-1 rounded font-semibold ${currency === "INR" ? "cos-btn-primary" : "cos-muted"}`}
             >
               ₹
             </button>
             <button
               type="button"
               onClick={() => setCurrency("USD")}
-              aria-label="Switch currency to USD"
-              className={`w-9 h-7 rounded-full flex items-center justify-center transition-colors ${
-                currency === "USD" ? "bg-[#1D4ED8] text-white cos-keep-white" : "text-[#8F98AD] hover:text-white"
-              }`}
+              className={`px-2.5 py-1 rounded font-semibold ${currency === "USD" ? "cos-btn-primary" : "cos-muted"}`}
             >
               $
             </button>
           </div>
 
-          <div className="inline-flex rounded-full bg-[#141821] border border-[#232938] p-1 text-xs">
+          <div className="inline-flex rounded-md cos-panel-2 p-0.5 text-xs">
             <button
               type="button"
               onClick={() => setCycle("monthly")}
-              className={`px-3 py-1 rounded-full transition-colors ${
-                cycle === "monthly" ? "bg-[#232938] text-white" : "text-[#8F98AD]"
-              }`}
+              className={`px-3 py-1 rounded font-semibold ${cycle === "monthly" ? "cos-btn-primary" : "cos-muted"}`}
             >
               Monthly
             </button>
             <button
               type="button"
               onClick={() => setCycle("yearly")}
-              className={`px-3 py-1 rounded-full transition-colors ${
-                cycle === "yearly" ? "bg-[#232938] text-white" : "text-[#8F98AD]"
-              }`}
+              className={`px-3 py-1 rounded font-semibold ${cycle === "yearly" ? "cos-btn-primary" : "cos-muted"}`}
             >
               Yearly (-20%)
             </button>
@@ -217,133 +195,134 @@ export default function BillingPage() {
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-300">{error}</div>
+        <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-400">{error}</div>
       )}
       {notice && (
-        <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/30 text-sm text-blue-200">{notice}</div>
+        <div className="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-400">{notice}</div>
       )}
 
       {loading ? (
-        <div className="p-6 rounded-xl bg-[#141821] border border-[#232938] text-sm text-[#8F98AD]">
-          Loading subscription details...
-        </div>
+        <div className="p-6 rounded-xl cos-panel text-xs cos-mono cos-muted">Loading subscription...</div>
       ) : (
         <>
-          <section className="p-5 rounded-xl bg-[#141821] border border-[#232938] grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div>
-              <p className="text-xs uppercase tracking-wider text-[#8F98AD]">Current Status</p>
-              <p className="text-2xl font-semibold text-white mt-1 capitalize">
-                {hasPaidPlan ? activePlan : "No Active Plan"}
-              </p>
-              <p className="text-xs text-[#8F98AD] mt-1">
+          <section className="p-5 rounded-xl cos-panel grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <p className="text-base font-bold capitalize">
+                  {hasPaidPlan ? `${activePlan} Plan` : "No Active Plan"}
+                </p>
+                {hasPaidPlan && (
+                  <span className="cos-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                    ACTIVE
+                  </span>
+                )}
+              </div>
+              <p className="text-xs cos-muted">
                 {hasPaidPlan
-                  ? "Zero watermark · 1080p clean exports active"
-                  : "Choose a plan below to unlock AI Clip Generator and Video Editor."}
+                  ? "1080p clean exports · zero watermark"
+                  : "Pick a plan below to unlock AI Studio and Editor."}
               </p>
             </div>
 
             <div className="md:col-span-2 space-y-2">
               <div className="flex items-center justify-between text-xs">
-                <span className="uppercase tracking-wider text-[#8F98AD]">Monthly Video Processing</span>
-                <span className="font-mono text-white">
+                <span className="cos-muted">Monthly processing</span>
+                <span className="cos-mono font-semibold">
                   {usedMin} / {limitMin} min ({pctMin}%)
                 </span>
               </div>
-              <div className="h-2 rounded-full bg-[#0D0F14] border border-[#232938] overflow-hidden">
-                <div className="h-full bg-[#1D4ED8]" style={{ width: `${pctMin}%` }} />
+              <div className="h-1.5 rounded-full cos-panel-2 overflow-hidden">
+                <div className="h-full bg-emerald-500 transition-all" style={{ width: `${pctMin}%` }} />
               </div>
-              <p className="text-xs text-[#8F98AD]">
-                Generated clips auto-delete 24 hours after download (or 72 hours if unused) to keep workspace storage fast.
+              <p className="text-[11px] cos-muted">
+                Clips auto-delete 24h after download (72h idle).
               </p>
             </div>
           </section>
 
-          <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {PAID_PLANS.map((p) => {
               const isCurrent = activePlan === p.id;
               const amount = summary?.catalog?.[p.id]?.[cycle]?.[currency];
               return (
                 <div
                   key={p.id}
-                  className={`p-6 rounded-xl border flex flex-col justify-between ${
-                    isCurrent || p.popular ? "bg-[#141821] border-[#1D4ED8]" : "bg-[#141821] border-[#232938]"
-                  }`}
+                  className="p-5 rounded-xl cos-panel flex flex-col justify-between gap-6"
+                  style={isCurrent || p.popular ? { borderColor: "#10B981" } : undefined}
                 >
-                  <div>
+                  <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <h2 className="text-lg font-semibold text-white">{p.name}</h2>
+                      <h2 className="text-sm font-bold">{p.name}</h2>
                       {isCurrent ? (
-                        <span className="px-2 py-0.5 rounded bg-[#1D4ED8]/20 text-[#93C5FD] text-[10px] font-mono uppercase">
-                          Current
-                        </span>
+                        <span className="cos-mono text-[10px] text-emerald-400">CURRENT</span>
                       ) : p.popular ? (
-                        <span className="px-2 py-0.5 rounded bg-[#1D4ED8]/20 text-[#93C5FD] text-[10px] font-mono uppercase">
-                          Most Popular
-                        </span>
+                        <span className="cos-mono text-[10px] text-emerald-400">POPULAR</span>
                       ) : null}
                     </div>
-                    <p className="text-xs text-[#8F98AD] mt-1">{p.tagline}</p>
+                    <p className="text-xs cos-muted">{p.tagline}</p>
 
-                    <div className="mt-4 pb-4 border-b border-[#232938]">
-                      <span className="text-3xl font-semibold text-white font-mono">
+                    <div className="pt-1 pb-3 border-b" style={{ borderColor: "var(--border)" }}>
+                      <span className="text-2xl sm:text-3xl font-bold cos-mono cos-tight">
                         {formatPrice(amount, currency)}
                       </span>
-                      <span className="text-xs text-[#8F98AD]">/{cycle === "yearly" ? "year" : "month"}</span>
+                      <span className="text-xs cos-mono cos-muted">/{cycle === "yearly" ? "yr" : "mo"}</span>
                     </div>
 
-                    <ul className="mt-4 space-y-2 text-xs text-[#C5CCD9]">
+                    <ul className="space-y-1.5 text-xs cos-muted">
                       {p.features.map((f) => (
-                        <li key={f}>• {f}</li>
+                        <li key={f}>{f}</li>
                       ))}
                     </ul>
                   </div>
 
                   <button
+                    type="button"
                     disabled={isCurrent || busyPlan === p.id}
                     onClick={() => handleCheckout(p.id)}
-                    className={`mt-6 w-full py-2.5 rounded-md text-xs font-medium transition-colors ${
-                      isCurrent
-                        ? "bg-[#0D0F14] border border-[#232938] text-[#8F98AD] cursor-default"
-                        : "bg-[#1D4ED8] hover:bg-[#1E40AF] text-white cos-keep-white"
+                    className={`w-full py-2.5 rounded-lg text-xs font-semibold transition-opacity ${
+                      isCurrent ? "cos-panel-2 cos-muted cursor-default" : "cos-btn-primary"
                     }`}
                   >
                     {isCurrent
                       ? "Active Plan"
                       : busyPlan === p.id
                       ? "Starting Checkout..."
-                      : `Start ${p.name} Plan`}
+                      : `Get ${p.name}`}
                   </button>
                 </div>
               );
             })}
           </section>
 
-          <section className="p-5 rounded-xl bg-[#141821] border border-[#232938] space-y-3">
-            <h2 className="text-sm font-medium text-white uppercase tracking-wider">Billing History</h2>
+          <section className="rounded-xl cos-panel overflow-hidden">
+            <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: "var(--border)" }}>
+              <h2 className="text-xs font-semibold">Invoices</h2>
+              <span className="cos-mono text-[11px] cos-muted">Razorpay / Stripe</span>
+            </div>
             {!summary?.payments?.length ? (
-              <p className="text-sm text-[#8F98AD]">No invoices or payments recorded yet.</p>
+              <p className="p-4 text-xs cos-muted">No invoices recorded yet.</p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-[#232938] text-[#8F98AD] uppercase">
-                      <th className="py-2 pr-4">Date</th>
-                      <th className="py-2 pr-4">Plan</th>
-                      <th className="py-2 pr-4">Amount</th>
-                      <th className="py-2">Status</th>
+                    <tr className="border-b cos-muted cos-mono text-[11px]" style={{ borderColor: "var(--border)" }}>
+                      <th className="py-2.5 px-4">Date</th>
+                      <th className="py-2.5 px-4">Plan</th>
+                      <th className="py-2.5 px-4">Amount</th>
+                      <th className="py-2.5 px-4">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#232938]">
+                  <tbody className="divide-y" style={{ borderColor: "var(--border)" }}>
                     {summary.payments.map((pay: any) => (
                       <tr key={pay._id}>
-                        <td className="py-2.5 pr-4 text-[#C5CCD9]">
+                        <td className="py-2.5 px-4 cos-muted">
                           {pay.createdAt ? new Date(pay.createdAt).toLocaleDateString() : "—"}
                         </td>
-                        <td className="py-2.5 pr-4 text-white capitalize">{pay.plan}</td>
-                        <td className="py-2.5 pr-4 font-mono text-white">
+                        <td className="py-2.5 px-4 capitalize font-medium">{pay.plan}</td>
+                        <td className="py-2.5 px-4 cos-mono font-semibold">
                           {formatPrice(pay.amount, pay.currency === "USD" ? "USD" : "INR")}
                         </td>
-                        <td className="py-2.5 text-emerald-400 uppercase font-mono">{pay.status}</td>
+                        <td className="py-2.5 px-4 text-emerald-400 uppercase cos-mono text-[11px]">{pay.status}</td>
                       </tr>
                     ))}
                   </tbody>
