@@ -3,113 +3,127 @@
 @tailwind utilities;
 
 :root {
-  --surface-light: #F9F8F6;
-  --surface-light-card: #FFFFFF;
-  --ink-light: #111318;
-  --ink-muted: #525866;
-  --border-light: #E4E2DC;
-  --accent: #1D4ED8;
-  --accent-hover: #1E40AF;
+  --bg: #09090B;
+  --surface: #111114;
+  --surface-2: #18181B;
+  --border: #27272A;
+  --text: #FAFAFA;
+  --muted: #A1A1AA;
+  --grid: rgba(255, 255, 255, 0.04);
+  --inv-bg: #FAFAFA;
+  --inv-text: #09090B;
+}
 
-  --studio-bg: #0D0F14;
-  --studio-panel: #141821;
-  --studio-border: #232938;
-  --studio-ink: #F3F4F6;
-  --studio-muted: #8F98AD;
+html[data-theme="light"] {
+  --bg: #FAFAFA;
+  --surface: #FFFFFF;
+  --surface-2: #F4F4F5;
+  --border: #E4E4E7;
+  --text: #09090B;
+  --muted: #52525B;
+  --grid: rgba(9, 9, 11, 0.045);
+  --inv-bg: #09090B;
+  --inv-text: #FAFAFA;
 }
 
 body {
-  background-color: var(--surface-light);
-  color: var(--ink-light);
-  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  margin: 0;
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--text);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* ── Global Night Mode for Public Editorial Pages ── */
-html[data-theme="dark"] .cos-public {
-  background-color: #0D0F14 !important;
-  color: #F3F4F6 !important;
+.cos-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-html[data-theme="dark"] .cos-public header,
-html[data-theme="dark"] .cos-public footer {
-  background-color: rgba(13, 15, 20, 0.94) !important;
-  border-color: #232938 !important;
+.cos-panel {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
 }
-html[data-theme="dark"] .cos-public .bg-white,
-html[data-theme="dark"] .cos-public .bg-\[\#F9F8F6\],
-html[data-theme="dark"] .cos-public .bg-\[\#F3F1EC\] {
-  background-color: #141821 !important;
+.cos-panel-2 {
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
 }
-html[data-theme="dark"] .cos-public .border-\[\#E4E2DC\],
-html[data-theme="dark"] .cos-public .border-\[\#D4D1C9\] {
-  border-color: #232938 !important;
+.cos-muted {
+  color: var(--muted);
 }
-html[data-theme="dark"] .cos-public .text-\[\#111318\] {
-  color: #F3F4F6 !important;
+.cos-btn-primary {
+  background-color: var(--inv-bg);
+  color: var(--inv-text);
 }
-html[data-theme="dark"] .cos-public .text-\[\#525866\],
-html[data-theme="dark"] .cos-public .text-\[\#374151\] {
-  color: #9CA3AF !important;
+.cos-btn-primary:hover {
+  opacity: 0.9;
 }
-html[data-theme="dark"] .cos-public .cos-theme-btn {
-  border-color: #232938 !important;
-  color: #C5CCD9 !important;
+.cos-tight {
+  letter-spacing: -0.04em;
 }
-html[data-theme="dark"] .cos-public .cos-primary-btn {
-  background-color: #F3F4F6 !important;
-  color: #0D0F14 !important;
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
-html[data-theme="dark"] .cos-public input,
-html[data-theme="dark"] .cos-public select,
-html[data-theme="dark"] .cos-public textarea {
-  background-color: #0D0F14 !important;
-  border-color: #232938 !important;
-  color: #F3F4F6 !important;
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
-/* ── Global Day Mode for Creator Workspace (/dashboard/*) ── */
-html[data-theme="light"] .cos-workspace {
-  background-color: #F9F8F6 !important;
-  color: #111318 !important;
+/* ── Global Developer-Grade Dark/Light Mapping for All Inner Dashboard Pages ── */
+.cos-workspace {
+  background-color: var(--bg) !important;
+  background-image: radial-gradient(var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: var(--text) !important;
 }
-html[data-theme="light"] .cos-workspace aside,
-html[data-theme="light"] .cos-workspace .bg-\[\#11141C\] {
-  background-color: #F2F0EB !important;
-  border-color: #E4E2DC !important;
+.cos-workspace main,
+.cos-workspace .bg-\[\#0D0F14\],
+.cos-workspace .bg-\[\#0D0F14\]\/60 {
+  background-color: transparent !important;
 }
-html[data-theme="light"] .cos-workspace .bg-\[\#141821\] {
-  background-color: #FFFFFF !important;
-  border-color: #E4E2DC !important;
+.cos-workspace aside,
+.cos-workspace .bg-\[\#11141C\],
+.cos-workspace .bg-\[\#141821\] {
+  background-color: var(--surface) !important;
+  border-color: var(--border) !important;
 }
-html[data-theme="light"] .cos-workspace .bg-\[\#0D0F14\],
-html[data-theme="light"] .cos-workspace .bg-\[\#0D0F14\]\/60 {
-  background-color: #F9F8F6 !important;
+.cos-workspace .bg-\[\#1A202E\] {
+  background-color: var(--surface-2) !important;
 }
-html[data-theme="light"] .cos-workspace .bg-\[\#1A202E\] {
-  background-color: #EAE7E0 !important;
+.cos-workspace .border-\[\#232938\],
+.cos-workspace .border-\[\#2E3648\],
+.cos-workspace .divide-\[\#232938\] > :not([hidden]) ~ :not([hidden]) {
+  border-color: var(--border) !important;
 }
-html[data-theme="light"] .cos-workspace .border-\[\#232938\],
-html[data-theme="light"] .cos-workspace .border-\[\#2E3648\],
-html[data-theme="light"] .cos-workspace .divide-\[\#232938\] > :not([hidden]) ~ :not([hidden]) {
-  border-color: #E4E2DC !important;
+.cos-workspace input,
+.cos-workspace select,
+.cos-workspace textarea {
+  background-color: var(--surface-2) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
 }
-html[data-theme="light"] .cos-workspace .text-white:not(.bg-\[\#1D4ED8\]):not(.cos-keep-white) {
-  color: #111318 !important;
+.cos-workspace .text-\[\#F3F4F6\],
+.cos-workspace .text-\[\#C5CCD9\] {
+  color: var(--text) !important;
 }
-html[data-theme="light"] .cos-workspace .text-\[\#F3F4F6\],
-html[data-theme="light"] .cos-workspace .text-\[\#C5CCD9\] {
-  color: #374151 !important;
+.cos-workspace .text-\[\#8F98AD\],
+.cos-workspace .text-\[\#9CA3AF\] {
+  color: var(--muted) !important;
 }
-html[data-theme="light"] .cos-workspace .text-\[\#8F98AD\],
-html[data-theme="light"] .cos-workspace .text-\[\#9CA3AF\] {
-  color: #525866 !important;
+.cos-workspace .bg-\[\#1D4ED8\] {
+  background-color: var(--inv-bg) !important;
+  color: var(--inv-text) !important;
 }
-html[data-theme="light"] .cos-workspace .bg-\[\#1D4ED8\] {
-  color: #FFFFFF !important;
+.cos-workspace .bg-\[\#1D4ED8\]:hover {
+  opacity: 0.9;
 }
-html[data-theme="light"] .cos-workspace .bg-\[\#1D4ED8\]\/20 {
-  background-color: rgba(29, 78, 216, 0.1) !important;
-  color: #1D4ED8 !important;
+.cos-workspace .bg-\[\#1D4ED8\]\/20 {
+  background-color: var(--surface-2) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+html[data-theme="light"] .cos-workspace .text-white:not(.cos-keep-white) {
+  color: var(--text) !important;
 }
 html[data-theme="light"] .cos-workspace .text-red-300 {
   color: #B91C1C !important;
@@ -117,6 +131,7 @@ html[data-theme="light"] .cos-workspace .text-red-300 {
 html[data-theme="light"] .cos-workspace .text-emerald-300 {
   color: #047857 !important;
 }
-html[data-theme="light"] .cos-workspace .text-blue-200 {
-  color: #1D4ED8 !important;
+html[data-theme="light"] .cos-workspace .text-blue-200,
+html[data-theme="light"] .cos-workspace .text-\[\#93C5FD\] {
+  color: #059669 !important;
 }

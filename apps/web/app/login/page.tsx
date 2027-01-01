@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api } from "../../lib/api";
+import { ThemeToggle } from "../../components/ThemeToggle";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -26,44 +27,57 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F9F8F6] text-[#111318] flex flex-col justify-center px-4 py-12">
-      <div className="max-w-md w-full mx-auto bg-white border border-[#E4E2DC] rounded-xl p-8">
-        <Link href="/" className="font-semibold text-base tracking-tight">
-          ContentOS
+    <div className="min-h-screen flex flex-col justify-between px-4 py-6">
+      <div className="max-w-md w-full mx-auto flex items-center justify-between">
+        <Link href="/" className="flex items-center gap-2 font-semibold text-sm tracking-tight">
+          <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
+            C/
+          </span>
+          <span>ContentOS</span>
         </Link>
-        <h1 className="text-2xl font-semibold mt-6">Log in to your workspace</h1>
-        <p className="text-sm text-[#525866] mt-1">
-          Continue editing projects, AI clips, and brand kits.
-        </p>
+        <ThemeToggle variant="public" />
+      </div>
 
+      <div className="max-w-md w-full mx-auto cos-panel rounded-xl p-6 sm:p-8 space-y-6 my-8">
+        <div className="space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold cos-tight">Welcome back.</h1>
+          <p className="text-sm cos-muted">Sign in to your ContentOS workspace.</p>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-[#525866] mb-1">Email</label>
+          <div className="space-y-1.5">
+            <label htmlFor="login-email" className="block text-xs font-medium">
+              Email
+            </label>
             <input
+              id="login-email"
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="creator@example.com"
-              className="w-full border border-[#D4D1C9] rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#1D4ED8]"
+              className="w-full cos-panel-2 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
-          <div>
-            <label className="block text-xs font-medium text-[#525866] mb-1">Password</label>
+
+          <div className="space-y-1.5">
+            <label htmlFor="login-password" className="block text-xs font-medium">
+              Password
+            </label>
             <input
+              id="login-password"
               type="password"
               required
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimum 8 characters"
-              className="w-full border border-[#D4D1C9] rounded-md px-3 py-2 text-sm focus:outline-none focus:border-[#1D4ED8]"
+              className="w-full cos-panel-2 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
 
           {error && (
-            <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-md p-3">
+            <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-lg p-3">
               {error}
             </div>
           )}
@@ -71,19 +85,24 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-[#111318] hover:bg-[#232938] disabled:opacity-60 text-white text-sm font-medium py-2.5 rounded-md transition-colors"
+            className="w-full cos-btn-primary disabled:opacity-60 text-sm font-semibold py-2.5 rounded-lg transition-opacity"
           >
-            {loading ? "Signing in..." : "Log in"}
+            {loading ? "Signing in..." : "Continue →"}
           </button>
         </form>
 
-        <p className="mt-6 text-xs text-center text-[#525866]">
-          New to ContentOS?{" "}
-          <Link href="/signup" className="text-[#1D4ED8] font-medium hover:underline">
-            Create an account
+        <div
+          className="pt-4 border-t flex items-center justify-between text-xs cos-muted"
+          style={{ borderColor: "var(--border)" }}
+        >
+          <span>New to ContentOS?</span>
+          <Link href="/signup" className="font-medium underline hover:opacity-80" style={{ color: "var(--text)" }}>
+            Create account
           </Link>
-        </p>
+        </div>
       </div>
+
+      <div className="text-center cos-mono text-[11px] cos-muted">ContentOS © 2027</div>
     </div>
   );
 }

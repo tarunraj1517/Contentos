@@ -9,14 +9,14 @@ export function ThemeToggle({ variant = "workspace" }: { variant?: "public" | "w
     if (current === "light" || current === "dark") {
       setTheme(current);
     } else {
-      const saved = localStorage.getItem("contentos-theme");
-      if (saved === "light" || saved === "dark") {
-        setTheme(saved);
-        document.documentElement.dataset.theme = saved;
-      } else {
-        const fallback = variant === "public" ? "light" : "dark";
-        setTheme(fallback);
-        document.documentElement.dataset.theme = fallback;
+      try {
+        const saved = localStorage.getItem("contentos-theme");
+        const initial = saved === "light" || saved === "dark" ? saved : "dark";
+        setTheme(initial);
+        document.documentElement.dataset.theme = initial;
+      } catch {
+        setTheme("dark");
+        document.documentElement.dataset.theme = "dark";
       }
     }
   }, [variant]);
@@ -28,7 +28,7 @@ export function ThemeToggle({ variant = "workspace" }: { variant?: "public" | "w
     try {
       localStorage.setItem("contentos-theme", next);
     } catch {
-      // ignore storage quota errors
+      // ignore storage errors
     }
   }
 
@@ -36,31 +36,11 @@ export function ThemeToggle({ variant = "workspace" }: { variant?: "public" | "w
     <button
       type="button"
       onClick={toggle}
-      aria-label={theme === "dark" ? "Switch to day mode" : "Switch to night mode"}
-      title={theme === "dark" ? "Switch to day mode" : "Switch to night mode"}
-      className={
-        variant === "public"
-          ? "p-2 rounded-md border border-[#D4D1C9] text-[#525866] hover:text-[#111318] hover:bg-black/5 transition-colors cos-theme-btn"
-          : "p-1.5 rounded-md text-[#8F98AD] hover:text-white hover:bg-[#1A202E] transition-colors"
-      }
+      aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      className="px-2.5 py-1.5 rounded-md cos-panel cos-mono text-[11px] font-medium hover:opacity-80 transition-opacity"
     >
-      {theme === "dark" ? (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2" />
-          <path d="M12 20v2" />
-          <path d="m4.93 4.93 1.41 1.41" />
-          <path d="m17.66 17.66 1.41 1.41" />
-          <path d="M2 12h2" />
-          <path d="M20 12h2" />
-          <path d="m6.34 17.66-1.41 1.41" />
-          <path d="m19.07 4.93-1.41 1.41" />
-        </svg>
-      ) : (
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
-        </svg>
-      )}
+      {theme === "dark" ? "LIGHT" : "DARK"}
     </button>
   );
 }
