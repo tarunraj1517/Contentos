@@ -105,7 +105,7 @@ export default function BillingPage() {
           key: res.keyId,
           amount: res.order.amount,
           currency: res.order.currency || "INR",
-          name: "ContentOS",
+          name: "Splicen",
           description: `${planMeta?.name || planId} Plan (${cycle === "yearly" ? "Yearly" : "Monthly"})`,
           order_id: res.order.id,
           prefill: {

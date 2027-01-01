@@ -32,10 +32,8 @@ export default function LoginPage() {
       <div className="flex-1 flex flex-col items-center justify-center px-4 py-10 gap-6">
       <div className="max-w-md w-full mx-auto flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2 font-semibold text-sm tracking-tight">
-          <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
-            C/
-          </span>
-          <span>ContentOS</span>
+          <img src="/favicon.svg" alt="Splicen" className="w-6 h-6 rounded" />
+          <span>Splicen</span>
         </Link>
         <ThemeToggle variant="public" />
       </div>
@@ -43,7 +41,7 @@ export default function LoginPage() {
       <div className="max-w-md w-full mx-auto cos-panel rounded-xl p-6 sm:p-8 space-y-6 my-8">
         <div className="space-y-1.5">
           <h1 className="text-2xl sm:text-3xl font-bold cos-tight">Welcome back.</h1>
-          <p className="text-sm cos-muted">Sign in to your ContentOS workspace.</p>
+          <p className="text-sm cos-muted">Sign in to your Splicen workspace.</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -97,7 +95,7 @@ export default function LoginPage() {
           className="pt-4 border-t flex items-center justify-between text-xs cos-muted"
           style={{ borderColor: "var(--border)" }}
         >
-          <span>New to ContentOS?</span>
+          <span>New to Splicen?</span>
           <Link href="/signup" className="font-medium underline hover:opacity-80" style={{ color: "var(--text)" }}>
             Create account
           </Link>

@@ -10,7 +10,7 @@ export function ThemeToggle({ variant = "workspace" }: { variant?: "public" | "w
       setTheme(current);
     } else {
       try {
-        const saved = localStorage.getItem("contentos-theme");
+        const saved = localStorage.getItem("splicen-theme") || localStorage.getItem("contentos-theme");
         const initial = saved === "light" || saved === "dark" ? saved : "dark";
         setTheme(initial);
         document.documentElement.dataset.theme = initial;
@@ -26,7 +26,7 @@ export function ThemeToggle({ variant = "workspace" }: { variant?: "public" | "w
     setTheme(next);
     document.documentElement.dataset.theme = next;
     try {
-      localStorage.setItem("contentos-theme", next);
+      localStorage.setItem("splicen-theme", next);
     } catch {
       // ignore storage errors
     }

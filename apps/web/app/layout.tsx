@@ -2,15 +2,25 @@ import "./globals.css";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "ContentOS — 1 Video. 10 Viral Reels.",
+  title: "Splicen — 1 Video. 10 Viral Reels.",
   description:
     "Turn one long-form video into ready-to-post 9:16 reels with AI hook detection, Auto-Cut silences, word-level captions, and a fast browser editor.",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon.ico", sizes: "any" },
+    ],
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  manifest: "/site.webmanifest",
 };
 
 const THEME_INIT_SCRIPT = `
 (function() {
   try {
-    var saved = localStorage.getItem('contentos-theme');
+    var saved = localStorage.getItem('splicen-theme') || localStorage.getItem('contentos-theme');
     if (saved === 'light' || saved === 'dark') {
       document.documentElement.dataset.theme = saved;
     } else {

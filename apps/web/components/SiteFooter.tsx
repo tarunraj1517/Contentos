@@ -15,10 +15,8 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
         } mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs`}
       >
         <div className="flex items-center gap-2">
-          <span className="w-5 h-5 rounded cos-btn-primary cos-mono text-[10px] font-bold flex items-center justify-center">
-            C/
-          </span>
-          <span className="font-medium">ContentOS</span>
+          <img src="/favicon.svg" alt="Splicen" className="w-5 h-5 rounded" />
+          <span className="font-medium">Splicen</span>
           <span className="cos-muted">·</span>
           <span className="cos-mono text-[11px] cos-muted">© 2027</span>
         </div>

@@ -14,10 +14,8 @@ export default function PrivacyPolicyPage() {
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5 font-semibold text-sm tracking-tight">
-            <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
-              C/
-            </span>
-            <span>ContentOS</span>
+            <img src="/favicon.svg" alt="Splicen" className="w-6 h-6 rounded" />
+            <span>Splicen</span>
             <span className="text-xs cos-muted">/</span>
             <span className="cos-mono text-xs cos-muted">privacy</span>
           </Link>
@@ -35,14 +33,14 @@ export default function PrivacyPolicyPage() {
           <div className="border-b pb-5" style={{ borderColor: "var(--border)" }}>
             <span className="cos-mono text-[11px] uppercase tracking-wider text-emerald-500">Legal · /privacy</span>
             <h1 className="text-2xl sm:text-3xl font-bold cos-tight mt-1.5">Privacy Policy.</h1>
-            <p className="text-sm cos-muted mt-1">Effective Date: January 2027 · How ContentOS handles and auto-deletes your media.</p>
+            <p className="text-sm cos-muted mt-1">Effective Date: January 2027 · How Splicen handles and auto-deletes your media.</p>
           </div>
 
           <div className="space-y-5 text-sm leading-relaxed">
             <section className="space-y-1.5">
               <h2 className="font-semibold">1. Information We Collect</h2>
               <p className="cos-muted">
-                When you create a ContentOS account, we store your name, email address, hashed password, workspace
+                When you create a Splicen account, we store your name, email address, hashed password, workspace
                 preferences, and billing metadata. Videos you upload or import are stored in encrypted AWS S3{" "}
                 <span className="cos-mono">(eu-north-1)</span> solely to render your clips and captions.
               </p>
@@ -60,7 +58,7 @@ export default function PrivacyPolicyPage() {
             <section className="space-y-1.5">
               <h2 className="font-semibold">3. Payments & Third-Party Processors</h2>
               <p className="cos-muted">
-                Subscriptions are processed securely by Razorpay (INR) and Stripe (USD). ContentOS never stores raw card
+                Subscriptions are processed securely by Razorpay (INR) and Stripe (USD). Splicen never stores raw card
                 numbers, UPI PINs, or banking credentials on its servers.
               </p>
             </section>

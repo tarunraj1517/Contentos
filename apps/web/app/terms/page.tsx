@@ -14,10 +14,8 @@ export default function TermsOfServicePage() {
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5 font-semibold text-sm tracking-tight">
-            <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
-              C/
-            </span>
-            <span>ContentOS</span>
+            <img src="/favicon.svg" alt="Splicen" className="w-6 h-6 rounded" />
+            <span>Splicen</span>
             <span className="text-xs cos-muted">/</span>
             <span className="cos-mono text-xs cos-muted">terms</span>
           </Link>
@@ -43,14 +41,14 @@ export default function TermsOfServicePage() {
               <h2 className="font-semibold">1. Content Ownership & Acceptable Use</h2>
               <p className="cos-muted">
                 You retain 100% ownership of all source videos, captions, Brand Kit assets, and exported reels. You
-                confirm that you hold the necessary rights or permission to process any media submitted to ContentOS.
+                confirm that you hold the necessary rights or permission to process any media submitted to Splicen.
               </p>
             </section>
 
             <section className="space-y-1.5">
               <h2 className="font-semibold">2. Paid-Only Plans & Processing Quotas</h2>
               <p className="cos-muted">
-                ContentOS operates on a paid-only model with zero watermarks across all tiers:{" "}
+                Splicen operates on a paid-only model with zero watermarks across all tiers:{" "}
                 <strong>Creator</strong> (120 min/mo, 2 concurrent jobs, 1 seat), <strong>Pro</strong> (450 min/mo, 4
                 concurrent jobs, 3 seats), and <strong>Agency</strong> (1,500 min/mo, 8 concurrent jobs, 15 seats).
                 Unpaid accounts receive 0 monthly processing minutes until a subscription is activated.

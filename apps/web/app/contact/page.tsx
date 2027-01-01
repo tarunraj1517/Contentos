@@ -28,10 +28,8 @@ export default function ContactPage() {
       >
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5 font-semibold text-sm tracking-tight">
-            <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
-              C/
-            </span>
-            <span>ContentOS</span>
+            <img src="/favicon.svg" alt="Splicen" className="w-6 h-6 rounded" />
+            <span>Splicen</span>
             <span className="text-xs cos-muted">/</span>
             <span className="cos-mono text-xs cos-muted">contact</span>
           </Link>

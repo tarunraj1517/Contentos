@@ -91,10 +91,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           style={{ borderColor: "var(--border)" }}
         >
           <Link href="/" className="flex items-center gap-2 font-semibold text-sm tracking-tight">
-            <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
-              C/
-            </span>
-            <span>ContentOS</span>
+            <img src="/favicon.svg" alt="Splicen" className="w-6 h-6 rounded" />
+            <span>Splicen</span>
           </Link>
           <button
             type="button"
@@ -158,10 +156,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <SidebarToggleIcon />
               </button>
               <Link href="/" className="flex items-center gap-2 font-semibold text-sm tracking-tight">
-                <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
-                  C/
-                </span>
-                <span>ContentOS</span>
+                <img src="/favicon.svg" alt="Splicen" className="w-6 h-6 rounded" />
+                <span>Splicen</span>
               </Link>
             </div>
             <div className="flex items-center gap-2">

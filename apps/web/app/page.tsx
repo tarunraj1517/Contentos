@@ -91,10 +91,8 @@ export default function HomePage() {
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2 font-semibold text-sm tracking-tight">
-            <span className="w-6 h-6 rounded cos-btn-primary cos-mono text-[11px] font-bold flex items-center justify-center">
-              C/
-            </span>
-            <span>ContentOS</span>
+            <img src="/favicon.svg" alt="Splicen" className="w-6 h-6 rounded" />
+            <span>Splicen</span>
           </Link>
 
           <nav className="hidden md:flex items-center gap-6 text-xs font-medium cos-muted">
@@ -138,7 +136,7 @@ export default function HomePage() {
                 10 viral reels.
               </h1>
               <p className="text-sm sm:text-base cos-muted max-w-md">
-                Paste a YouTube link or upload an MP4. ContentOS cuts hooks, removes silences, and burns captions in minutes.
+                Paste a YouTube link or upload an MP4. Splicen cuts hooks, removes silences, and burns captions in minutes.
               </p>
             </div>
 
