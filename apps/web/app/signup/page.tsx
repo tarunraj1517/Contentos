@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api } from "../../lib/api";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { SiteFooter } from "../../components/SiteFooter";
+import { GoogleSignInButton } from "../../components/GoogleSignInButton";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -64,6 +65,8 @@ export default function SignupPage() {
                 Set up your workspace and pick a plan to start generating clips.
               </p>
             </div>
+
+            <GoogleSignInButton text="signup_with" onError={setError} />
 
             <form onSubmit={handleSignup} className="space-y-4">
               <div className="space-y-1.5">

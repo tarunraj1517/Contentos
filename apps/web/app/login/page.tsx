@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api } from "../../lib/api";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { SiteFooter } from "../../components/SiteFooter";
+import { GoogleSignInButton } from "../../components/GoogleSignInButton";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -43,6 +44,8 @@ export default function LoginPage() {
           <h1 className="text-2xl sm:text-3xl font-bold cos-tight">Welcome back.</h1>
           <p className="text-sm cos-muted">Sign in to your Splicen workspace.</p>
         </div>
+
+        <GoogleSignInButton text="continue_with" onError={setError} />
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">

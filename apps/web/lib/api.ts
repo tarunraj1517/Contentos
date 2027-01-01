@@ -93,6 +93,8 @@ export const api = {
       request<{ user: any }>("/api/auth/verify-otp", { method: "POST", body: JSON.stringify(body) }),
     login: (body: { email: string; password: string }) =>
       request<{ user: any }>("/api/auth/login", { method: "POST", body: JSON.stringify(body) }),
+    googleLogin: (credential: string) =>
+      request<{ user: any }>("/api/auth/google", { method: "POST", body: JSON.stringify({ credential }) }),
     updateProfile: (body: { name?: string; currencyPreference?: "INR" | "USD" }) =>
       request<{ user: any }>("/api/auth/profile", { method: "PATCH", body: JSON.stringify(body) }),
     changePassword: (body: { currentPassword: string; newPassword: string }) =>

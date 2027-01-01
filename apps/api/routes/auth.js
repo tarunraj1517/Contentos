@@ -178,6 +178,70 @@ function createAuthRouter({ User, sendOtpEmail }) {
     }
   });
 
+
+  // POST /api/auth/google — Verify Google Identity Services ID token & create/sign in user
+  router.post("/google", async (req, res, next) => {
+    try {
+      const credential = String(req.body?.credential || "").trim();
+      const expectedClientId = String(process.env.GOOGLE_CLIENT_ID || "").trim();
+
+      if (!expectedClientId) {
+        return res.status(503).json({ error: "Google sign-in is not configured yet." });
+      }
+      if (!credential) {
+        return res.status(400).json({ error: "Missing Google credential token." });
+      }
+
+      const verifyRes = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`
+      );
+      const payload = await verifyRes.json().catch(() => ({}));
+
+      if (!verifyRes.ok || payload.aud !== expectedClientId) {
+        return res.status(401).json({ error: "Invalid Google sign-in token." });
+      }
+      const emailVerified = payload.email_verified === true || payload.email_verified === "true";
+      const email = String(payload.email || "").trim().toLowerCase();
+      const googleId = String(payload.sub || "").trim();
+      const name = String(payload.name || email.split("@")[0] || "Creator").trim().slice(0, 80);
+      const avatarUrl = String(payload.picture || "").trim();
+
+      if (!email || !googleId || !emailVerified) {
+        return res.status(401).json({ error: "Your Google account email must be verified." });
+      }
+
+      let user = await User.findOne({ $or: [{ googleId }, { email }] });
+      if (user && user.isSuspended) {
+        return res.status(403).json({ error: "Account suspended." });
+      }
+
+      if (user) {
+        user.googleId = user.googleId || googleId;
+        user.emailVerified = true;
+        if (!user.avatarUrl && avatarUrl) user.avatarUrl = avatarUrl;
+        user.authProviders = Array.from(new Set([...(user.authProviders || []), "google"]));
+        user.lastActiveAt = new Date();
+        await user.save();
+      } else {
+        user = new User({
+          email,
+          name,
+          googleId,
+          avatarUrl,
+          emailVerified: true,
+          authProviders: ["google"],
+          lastActiveAt: new Date(),
+        });
+        await user.save();
+      }
+
+      await rotateSession(req, user);
+      return res.json({ user: serializeUser(user) });
+    } catch (err) {
+      return next(err);
+    }
+  });
+
   // GET /api/auth/me
   router.get("/me", requireAuth(User), (req, res) => {
     return res.json({ user: serializeUser(req.authUser) });
