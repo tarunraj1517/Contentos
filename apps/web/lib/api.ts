@@ -32,8 +32,23 @@ function reportClientError(payload: {
   }).catch(() => {});
 }
 
+const inflightGets = new Map<string, Promise<any>>();
+
 async function request<T = any>(path: string, init: RequestInit = {}): Promise<T> {
   const method = String(init.method || "GET").toUpperCase();
+  if (method === "GET" && !init.signal) {
+    const existing = inflightGets.get(path);
+    if (existing) return existing as Promise<T>;
+  }
+  const run = _executeRequest<T>(path, init, method);
+  if (method === "GET" && !init.signal) {
+    inflightGets.set(path, run);
+    run.finally(() => inflightGets.delete(path));
+  }
+  return run;
+}
+
+async function _executeRequest<T = any>(path: string, init: RequestInit, method: string): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {

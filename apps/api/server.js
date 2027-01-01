@@ -175,13 +175,18 @@ app.get("/api/overview", requireAuth(User), async (req, res, next) => {
     const limits = getPlanLimits(plan);
 
     const [recentProjects, activeJobs, totalProjects, clipJobs] = await Promise.all([
-      Project.find({ userId: user._id, deletedAt: null }).sort({ updatedAt: -1 }).limit(5).lean(),
+      Project.find({ userId: user._id, deletedAt: null })
+        .select("title status folder source.type source.originalFilename usage updatedAt createdAt")
+        .sort({ updatedAt: -1 })
+        .limit(5)
+        .lean(),
       JobQueue.find({ userId: user._id, status: { $in: ["pending", "processing"] } })
+        .select("jobId projectId type status progressPct stage createdAt updatedAt")
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),
       Project.countDocuments({ userId: user._id, deletedAt: null }),
-      ClipJob.find({ userEmail: user.email }).select("clips.deleted").lean(),
+      ClipJob.find({ userEmail: user.email }).select("clips.deleted").limit(200).lean(),
     ]);
 
     let totalClips = 0;

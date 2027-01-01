@@ -30,9 +30,21 @@ function createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Tea
     try {
       const user = req.authUser;
       const [projects, clipJobs, jobs] = await Promise.all([
-        Project.find({ userId: user._id, deletedAt: null }).sort({ updatedAt: -1 }).lean(),
-        ClipJob.find({ userEmail: user.email }).lean(),
-        JobQueue.find({ userId: user._id }).lean(),
+        Project.find({ userId: user._id, deletedAt: null })
+          .select("title status usage.clipsGenerated exportHistory._id updatedAt")
+          .sort({ updatedAt: -1 })
+          .limit(200)
+          .lean(),
+        ClipJob.find({ userEmail: user.email })
+          .select("clips.deleted")
+          .sort({ createdAt: -1 })
+          .limit(200)
+          .lean(),
+        JobQueue.find({ userId: user._id })
+          .select("status telemetry.processingMs")
+          .sort({ createdAt: -1 })
+          .limit(200)
+          .lean(),
       ]);
 
       let totalClips = 0;
@@ -76,9 +88,20 @@ function createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Tea
       const limits = getPlanLimits(user.plan);
 
       const [projects, clipJobs, brandKits] = await Promise.all([
-        Project.find({ userId: user._id, deletedAt: null }).sort({ updatedAt: -1 }).lean(),
-        ClipJob.find({ userEmail: user.email }).sort({ createdAt: -1 }).lean(),
-        BrandKit.find({ userId: user._id }).lean(),
+        Project.find({ userId: user._id, deletedAt: null })
+          .select("title source.s3Key source.originalFilename source.fileSizeBytes createdAt")
+          .sort({ updatedAt: -1 })
+          .limit(200)
+          .lean(),
+        ClipJob.find({ userEmail: user.email })
+          .select("ytTitle createdAt clips.title clips.deleted")
+          .sort({ createdAt: -1 })
+          .limit(150)
+          .lean(),
+        BrandKit.find({ userId: user._id })
+          .select("brandName logoUrl createdAt")
+          .limit(50)
+          .lean(),
       ]);
 
       const items = [];

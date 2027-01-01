@@ -86,7 +86,7 @@ export function ShowcaseReels() {
       </div>
 
       <div className="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible no-scrollbar">
-        {SHOWCASE_REELS.map((item) => {
+        {SHOWCASE_REELS.map((item, idx) => {
           const isActive = activeId === item.id;
           return (
             <div
@@ -119,7 +119,8 @@ export function ShowcaseReels() {
                 <img
                   src={item.posterSrc}
                   alt={item.title}
-                  loading="lazy"
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  fetchPriority={idx === 0 ? "high" : "auto"}
                   decoding="async"
                   className={`w-full h-full ${item.fit === "contain" ? "object-contain bg-black" : "object-cover"} transition-transform duration-300 group-hover:scale-[1.03]`}
                 />

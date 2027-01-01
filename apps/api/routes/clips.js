@@ -6,6 +6,21 @@ function createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl, ge
   const router = express.Router();
   router.use(requireAuth(User));
 
+  // Short-lived per-s3Key signed preview URL cache (30 min TTL) to avoid re-signing up to 30 URLs on every list request
+  const previewUrlCache = new Map();
+  const PREVIEW_TTL_MS = 30 * 60 * 1000;
+  async function getCachedPreviewUrl(key) {
+    if (!key || typeof getPresignedPreviewUrl !== "function") return null;
+    const hit = previewUrlCache.get(key);
+    if (hit && hit.expiresAt > Date.now()) return hit.url;
+    const signed = await getPresignedPreviewUrl({ key }).catch(() => null);
+    if (signed) {
+      if (previewUrlCache.size > 500) previewUrlCache.clear();
+      previewUrlCache.set(key, { url: signed, expiresAt: Date.now() + PREVIEW_TTL_MS });
+    }
+    return signed;
+  }
+
   // GET /api/clips — Flatten user's clips with inline preview URLs & retention expiry timestamps
   router.get("/", async (req, res, next) => {
     try {
@@ -13,7 +28,7 @@ function createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl, ge
       const query = { userEmail: req.authUser.email };
       if (projectId) query.projectId = projectId;
 
-      const jobs = await ClipJob.find(query).sort({ createdAt: -1 }).limit(100).lean();
+      const jobs = await ClipJob.find(query).select("projectId ytTitle sourceType createdAt clips").sort({ createdAt: -1 }).limit(100).lean();
       const searchLower = q ? String(q).trim().toLowerCase() : "";
       const now = Date.now();
 
@@ -58,8 +73,8 @@ function createClipsRouter({ User, ClipJob, Project, getPresignedDownloadUrl, ge
       const clips = await Promise.all(
         rawClips.map(async (c, i) => {
           let previewUrl = c.url || "";
-          if (i < 30 && c.s3Key && typeof getPresignedPreviewUrl === "function") {
-            const signed = await getPresignedPreviewUrl({ key: c.s3Key }).catch(() => null);
+          if (i < 30 && c.s3Key) {
+            const signed = await getCachedPreviewUrl(c.s3Key);
             if (signed) previewUrl = signed;
           }
           return { ...c, previewUrl };
