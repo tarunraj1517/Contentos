@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test tests/lib.test.js tests/routes.test.js tests/editclip.test.js tests/download.test.js",
-    "smoke": "node tests/smoke-load.js"
+    "smoke": "node tests/smoke-load.js",
+    "test:splicen": "node --test tests/splicen-regression.test.js tests/security-billing-quota.test.js"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.821.0",

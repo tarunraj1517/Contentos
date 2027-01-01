@@ -80,7 +80,7 @@ test("enqueueJob enforces atomic per-user concurrency limit under parallel reque
     },
   };
 
-  // Creator plan allows 1 concurrent job; fire 3 simultaneous enqueues
+  // Creator V2 plan allows 2 concurrent jobs; fire 3 simultaneous enqueues
   const results = await Promise.allSettled([
     enqueueJob({ JobQueue, User, user: { _id: "u_race", email: "r@test.com", plan: "creator" }, type: "ai_detect_clips" }),
     enqueueJob({ JobQueue, User, user: { _id: "u_race", email: "r@test.com", plan: "creator" }, type: "ai_detect_clips" }),
@@ -89,8 +89,8 @@ test("enqueueJob enforces atomic per-user concurrency limit under parallel reque
 
   const fulfilled = results.filter((r) => r.status === "fulfilled");
   const rejected = results.filter((r) => r.status === "rejected");
-  assert.equal(fulfilled.length, 1, "Only 1 concurrent job should pass atomic slot check");
-  assert.equal(rejected.length, 2, "2 parallel requests should be rejected with 429");
+  assert.equal(fulfilled.length, 2, "Only 2 concurrent jobs should pass Creator V2 atomic slot check");
+  assert.equal(rejected.length, 1, "3rd parallel request should be rejected with 429");
   assert.equal(rejected[0].reason.code, "CONCURRENCY_LIMIT");
 });
 
