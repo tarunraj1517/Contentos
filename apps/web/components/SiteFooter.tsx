@@ -23,6 +23,9 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
         >
           {!compact && (
             <>
+              <Link href="/long-video-to-short-video" className="cos-muted hover:underline">
+                Long to Short Video
+              </Link>
               <Link href="/youtube-to-reels" className="cos-muted hover:underline">
                 YouTube to Reels
               </Link>

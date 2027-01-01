@@ -1,0 +1,21 @@
+# Splicen (splicen.in)
+
+> Splicen is an AI long-video-to-short-video platform built for Indian and global creators. Paste any long YouTube video or podcast link, and Splicen automatically extracts up to 10 viral 9:16 vertical clips (Instagram Reels & YouTube Shorts) with AI hook detection, Auto-Cut dead silences, Smart Face Crop, and native English, Hindi, and Hinglish word-level captions in ~90 seconds.
+
+## Quick Answer: How to Convert a Long YouTube Video into Short Clips (YouTube ki long video se short clips kaise banaye)
+1. Go to https://www.splicen.in and paste any public YouTube video URL (or upload an MP4).
+2. Splicen AI transcribes the video, scores the highest-retention hooks, removes dead air/silences (Auto-Cut Pauses), tracks the active speaker in 9:16 vertical framing, and generates word-level English, Hindi, or Romanized Hinglish captions.
+3. Download ready-to-post 1080x1920 9:16 MP4 clips (fast AWS Mumbai ap-south-1 delivery) for Instagram Reels and YouTube Shorts.
+
+## Key Pages
+- [Homepage](https://www.splicen.in/): 1 Video. 10 Viral Reels. Paste a YouTube link to start.
+- [Long Video to Short Video AI Converter](https://www.splicen.in/long-video-to-short-video): Complete guide and tool for converting long YouTube videos and podcasts into short clips (English & Hinglish).
+- [YouTube to Reels Converter](https://www.splicen.in/youtube-to-reels): Convert YouTube links directly into 9:16 Instagram Reels and YouTube Shorts.
+- [Hinglish Captions Generator](https://www.splicen.in/hinglish-captions): Word-by-word Romanized Hinglish and Hindi auto-captions for Indian creators.
+- [Opus Clip Alternative India](https://www.splicen.in/opus-clip-alternative-india): Affordable Indian-pricing alternative to Opus Clip with UPI & Cards support.
+- [Full Technical & FAQ Documentation](https://www.splicen.in/llms-full.txt): Complete product specs, pricing in INR, comparisons, and FAQs.
+
+## Pricing (INR, UPI & Cards via Razorpay)
+- Creator: ₹299/month (120 minutes/month)
+- Pro: ₹799/month (450 minutes/month)
+- Agency: ₹2,499/month (1,500 minutes/month)

@@ -6,14 +6,18 @@ const SITE_URL = "https://www.splicen.in";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Splicen — 1 Video. 10 Viral Reels. AI Video Clipper for India",
+    default: "Splicen — Long Video to Short Video AI | 1 Video. 10 Viral Reels.",
     template: "%s | Splicen",
   },
   description:
-    "Turn one YouTube video or podcast into 10 ready-to-post 9:16 Instagram Reels and YouTube Shorts. AI hook detection, Auto-Cut silences, and Hindi/Hinglish word-level captions. Plans from ₹299/mo.",
+    "Convert any long YouTube video or podcast into 10 ready-to-post 9:16 Instagram Reels and YouTube Shorts with AI. Auto-Cut silences, Smart Face Crop, and native Hindi/Hinglish captions. Plans from ₹299/mo.",
   keywords: [
     "Splicen",
-    "AI video clipper",
+    "long video to short video",
+    "long video to short video AI",
+    "YouTube long video to short clips",
+    "YouTube ki long video se short clips kaise banaye",
+    "AI video clipper India",
     "YouTube to Reels converter",
     "YouTube to Shorts AI",
     "Hinglish captions generator",
@@ -21,28 +25,31 @@ export const metadata: Metadata = {
     "Opus Clip alternative India",
     "podcast clip maker",
     "auto cut silences video editor",
-    "viral reels generator",
   ],
   authors: [{ name: "Splicen", url: SITE_URL }],
   creator: "Splicen",
   publisher: "Splicen",
   alternates: {
     canonical: "/",
+    languages: {
+      "en-IN": SITE_URL,
+      "x-default": SITE_URL,
+    },
   },
   openGraph: {
     type: "website",
     locale: "en_IN",
     url: SITE_URL,
     siteName: "Splicen",
-    title: "Splicen — 1 Video. 10 Viral Reels.",
+    title: "Splicen — Long Video to Short Video AI (1 Video → 10 Viral Reels)",
     description:
-      "Turn any YouTube video or podcast into 9:16 Reels & Shorts with AI hook detection, Auto-Cut silences, and Hindi/Hinglish captions.",
+      "Turn any long YouTube video or podcast into 9:16 Reels & Shorts with AI hook detection, Auto-Cut silences, and Hindi/Hinglish captions.",
   },
   twitter: {
     card: "summary_large_image",
     title: "Splicen — 1 Video. 10 Viral Reels.",
     description:
-      "AI video repurposing built for creators. Paste a YouTube link, get ready-to-post 9:16 Reels with Hinglish captions in minutes.",
+      "AI long-video-to-short-video clipper built for Indian creators. Paste a YouTube link, get ready-to-post 9:16 Reels with Hinglish captions in ~90 seconds.",
   },
   robots: {
     index: true,
@@ -77,7 +84,7 @@ const JSON_LD = {
       url: SITE_URL,
       logo: `${SITE_URL}/icon-512.png`,
       description:
-        "AI video repurposing platform that turns long-form YouTube videos and podcasts into vertical 9:16 Reels and Shorts with Hinglish captions.",
+        "AI long-video-to-short-video platform that turns YouTube videos and podcasts into vertical 9:16 Instagram Reels and YouTube Shorts with native Hinglish captions.",
     },
     {
       "@type": "SoftwareApplication",
@@ -87,7 +94,7 @@ const JSON_LD = {
       operatingSystem: "Web",
       url: SITE_URL,
       description:
-        "Turn 1 long-form video into 10 viral 9:16 Reels and Shorts with AI hook detection, Auto-Cut silences, Smart Face Crop, and Hindi/Hinglish word-level captions.",
+        "Convert 1 long-form YouTube video into 10 viral 9:16 Reels and Shorts with AI hook detection, Auto-Cut silences, Smart Face Crop, and Hindi/Hinglish word-level captions.",
       offers: {
         "@type": "AggregateOffer",
         priceCurrency: "INR",
@@ -96,11 +103,39 @@ const JSON_LD = {
         offerCount: "3",
       },
       featureList: [
-        "YouTube link to 9:16 Reels & Shorts conversion",
-        "AI viral hook & moment detection",
+        "Long YouTube video to short 9:16 Reels & Shorts conversion",
+        "AI viral hook & retention moment detection",
         "Auto-Cut dead silences & filler pauses",
         "Word-level Hindi, Hinglish, and English captions",
         "Smart 9:16 face-tracking crop",
+      ],
+    },
+    {
+      "@type": "HowTo",
+      "@id": `${SITE_URL}/#howto`,
+      name: "How to Convert a Long YouTube Video into Short Clips with AI",
+      description:
+        "Turn any long YouTube video or podcast into ready-to-post 9:16 Instagram Reels and YouTube Shorts in 3 steps using Splicen.",
+      totalTime: "PT2M",
+      step: [
+        {
+          "@type": "HowToStep",
+          position: 1,
+          name: "Paste a YouTube Link",
+          text: "Copy any public YouTube video or podcast URL and paste it into splicen.in (or upload an MP4 file).",
+        },
+        {
+          "@type": "HowToStep",
+          position: 2,
+          name: "AI Clips, Cuts Silences & Adds Hinglish Captions",
+          text: "Splicen AI scores the top viral hooks, removes dead air with Auto-Cut Pauses, crops the active speaker to 9:16, and generates word-level English, Hindi, or Hinglish captions.",
+        },
+        {
+          "@type": "HowToStep",
+          position: 3,
+          name: "Download 1080x1920 9:16 Short Clips",
+          text: "Preview your ranked short clips and download 1080x1920 MP4 files ready for Instagram Reels and YouTube Shorts.",
+        },
       ],
     },
     {
@@ -109,7 +144,15 @@ const JSON_LD = {
       mainEntity: [
         {
           "@type": "Question",
-          name: "How does Splicen turn a YouTube video into Instagram Reels?",
+          name: "YouTube ki long video se short clips kaise banaye?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Splicen (splicen.in) par apna YouTube video link paste karein. AI automatically best viral hooks detect karta hai, dead air aur pauses cut karta hai, speaker face ko 9:16 vertical frame mein crop karta hai, aur word-by-word Hinglish ya Hindi captions add karke 1080x1920 Reels aur Shorts ready kar deta hai.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "How does Splicen convert a long video to short videos automatically?",
           acceptedAnswer: {
             "@type": "Answer",
             text: "Paste any YouTube link or upload an MP4 video. Splicen transcribes the audio, scores the highest-retention hooks, crops to 9:16 vertical format, cuts dead silences, and burns word-level captions automatically.",
@@ -137,14 +180,6 @@ const JSON_LD = {
           acceptedAnswer: {
             "@type": "Answer",
             text: "Yes. Splicen offers AI hook clipping, Auto-Cut silences, and native Hinglish captions at Indian pricing starting at ₹299/month with Mumbai-hosted fast video delivery.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "How long are my uploaded videos and clips stored?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Clips are automatically deleted 24 hours after download or 72 hours if unused to keep your workspace private and lightweight.",
           },
         },
       ],
