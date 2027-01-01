@@ -12,9 +12,10 @@ const {
   createLiveRazorpayOrder,
   createLiveStripeCheckoutSession,
   computeDeterministicExpiry,
+  fetchLiveRazorpayPayment,
 } = require("../lib/billing");
 
-function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRazorpayOrder, createStripeSession }) {
+function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRazorpayOrder, createStripeSession, fetchRazorpayPayment }) {
   const router = express.Router();
 
   // GET /api/billing/summary — Current plan, usage, catalog, and payment history
@@ -262,8 +263,33 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
         billingCycle: storedOrder.billingCycle,
         currency: storedOrder.currency || "INR",
       });
-      if (Number(storedOrder.amount) < Number(quote.amountSmallestUnit)) {
-        return res.status(400).json({ error: "Payment amount does not match the selected plan." });
+      if (
+        Number(storedOrder.amount) !== Number(quote.amountSmallestUnit) ||
+        String(storedOrder.currency || "INR").toUpperCase() !== quote.currency
+      ) {
+        return res.status(400).json({ error: "Payment amount or currency does not match the selected plan." });
+      }
+
+      // Live Razorpay API verification of captured payment amount, currency, and order_id
+      const keyId = process.env.RAZORPAY_KEY_ID || "";
+      const liveFetcher =
+        typeof fetchRazorpayPayment === "function"
+          ? fetchRazorpayPayment
+          : keyId && keySecret
+            ? ({ paymentId }) => fetchLiveRazorpayPayment({ paymentId, keyId, keySecret })
+            : null;
+      if (liveFetcher) {
+        const livePayment = await liveFetcher({ paymentId: razorpay_payment_id });
+        const validStatus = ["captured", "authorized"].includes(String(livePayment?.status || "").toLowerCase());
+        if (
+          !livePayment ||
+          livePayment.order_id !== razorpay_order_id ||
+          Number(livePayment.amount) !== Number(quote.amountSmallestUnit) ||
+          String(livePayment.currency || "").toUpperCase() !== quote.currency ||
+          !validStatus
+        ) {
+          return res.status(400).json({ error: "Captured payment details do not match this order." });
+        }
       }
 
       const user = await User.findById(req.authUser._id);
@@ -358,7 +384,7 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
           const planToUse = existing?.plan || notes.plan;
           const cycleToUse = existing?.billingCycle || notes.billingCycle || "monthly";
           const expectedQuote = getServerPrice({ plan: planToUse, billingCycle: cycleToUse, currency: "INR" });
-          if (Number(paymentEntity.amount || 0) < expectedQuote.amountSmallestUnit) {
+          if (Number(paymentEntity.amount || 0) !== Number(expectedQuote.amountSmallestUnit) || String(paymentEntity.currency || "INR").toUpperCase() !== expectedQuote.currency) {
             return res.status(400).json({ error: "Captured amount below plan price." });
           }
 
@@ -434,7 +460,7 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
           });
           if (
             session.amount_total !== undefined &&
-            Number(session.amount_total) < expectedQuote.amountSmallestUnit
+            Number(session.amount_total) !== Number(expectedQuote.amountSmallestUnit) || currency !== expectedQuote.currency
           ) {
             return res.status(400).json({ error: "Paid amount below plan price." });
           }

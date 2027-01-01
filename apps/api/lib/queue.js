@@ -9,6 +9,7 @@ function generateJobId(prefix = "job") {
 
 async function enqueueJob({
   JobQueue,
+  User = null,
   user,
   projectId = null,
   type,
@@ -22,21 +23,46 @@ async function enqueueJob({
   }
 
   const limits = getPlanLimits(user.plan);
-  const activeCount = await JobQueue.countDocuments({
-    userId: user._id,
-    status: { $in: ["pending", "processing"] },
-  });
-
-  if (activeCount >= limits.concurrentJobs) {
-    const err = new Error(
-      `Concurrent job limit reached (${limits.concurrentJobs} active jobs allowed on ${limits.label} plan).`
+  let reservedSlot = false;
+  if (User && typeof User.findOneAndUpdate === "function") {
+    const slot = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        $or: [
+          { activeJobsCount: { $lt: limits.concurrentJobs } },
+          { activeJobsCount: { $exists: false } },
+        ],
+      },
+      { $inc: { activeJobsCount: 1 } },
+      { new: true }
     );
-    err.statusCode = 429;
-    err.code = "CONCURRENCY_LIMIT";
-    throw err;
+    if (!slot) {
+      const err = new Error(
+        `Concurrent job limit reached (${limits.concurrentJobs} active jobs allowed on ${limits.label} plan).`
+      );
+      err.statusCode = 429;
+      err.code = "CONCURRENCY_LIMIT";
+      throw err;
+    }
+    reservedSlot = true;
+  } else {
+    const activeCount = await JobQueue.countDocuments({
+      userId: user._id,
+      status: { $in: ["pending", "processing"] },
+    });
+    if (activeCount >= limits.concurrentJobs) {
+      const err = new Error(
+        `Concurrent job limit reached (${limits.concurrentJobs} active jobs allowed on ${limits.label} plan).`
+      );
+      err.statusCode = 429;
+      err.code = "CONCURRENCY_LIMIT";
+      throw err;
+    }
   }
 
-  const job = await JobQueue.create({
+  let job;
+  try {
+    job = await JobQueue.create({
     jobId: generateJobId(type.split("_")[0]),
     type,
     status: "pending",
@@ -50,6 +76,13 @@ async function enqueueJob({
     timeoutMs,
     idempotencyKey: idempotencyKey || undefined,
   });
+
+  } catch (createErr) {
+    if (reservedSlot && User && typeof User.updateOne === "function") {
+      await User.updateOne({ _id: user._id, activeJobsCount: { $gt: 0 } }, { $inc: { activeJobsCount: -1 } }).catch(() => {});
+    }
+    throw createErr;
+  }
 
   return { job, deduplicated: false };
 }

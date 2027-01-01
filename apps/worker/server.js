@@ -126,6 +126,11 @@ app.post("/analyze-video", internalAuth, async (req, res) => {
     report({ stage: "transcribing" });
     const transcript = await transcribeVideo(videoFile);
     audioFile = videoFile.replace(/\.[^.]+$/, ".mp3");
+    if (!sourceDurationSec && fs.existsSync(audioFile)) {
+      try {
+        sourceDurationSec = Math.round(await getAudioDuration(audioFile));
+      } catch {}
+    }
 
     console.log(`[${runId}] finding best moments...`);
     report({ stage: "analyzing" });

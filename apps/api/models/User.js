@@ -56,6 +56,8 @@ const UserSchema = new mongoose.Schema(
     processingMinutesUsedToday: { type: Number, default: 0, min: 0 },
     storageBytesUsed: { type: Number, default: 0, min: 0 },
     usageMonthKey: { type: String, default: "" }, // e.g. "2026-12"
+    lastUsageResetAt: { type: Date, default: null },
+    activeJobsCount: { type: Number, default: 0, min: 0 },
 
     referralCode: { type: String, unique: true, sparse: true, uppercase: true, trim: true },
     referredBy: { type: String, default: null, uppercase: true, trim: true },

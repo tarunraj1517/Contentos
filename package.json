@@ -10,6 +10,8 @@
     "dev:api": "npm --workspace=apps/api run start",
     "dev:web": "npm --workspace=apps/web run dev",
     "dev:worker": "node apps/worker/queuePoller.js",
-    "test:api": "node --test apps/api/tests/contentos-phase1.test.js"
+    "test:api": "node --test apps/api/tests/*.test.js",
+    "test:worker": "node --test apps/worker/tests/*.test.js",
+    "test": "npm run test:api && npm run test:worker"
   }
 }

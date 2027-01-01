@@ -100,26 +100,70 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
         );
       }
 
-      if (!isAdmin && (req.authUser.processingMinutesUsedMonth || 0) >= limits.monthlyProcessingMin) {
-        return res.status(402).json({
-          error: `You have reached your monthly limit of ${limits.monthlyProcessingMin} processing minutes on the ${limits.label} plan.`,
-        });
+      // Atomic monthly quota reservation prevents parallel enqueue race conditions
+      const estimatedMinutes = Math.max(1, Math.ceil(Number(project.source?.durationSec || 0) / 60));
+      let reservedMinutes = 0;
+      if (!isAdmin) {
+        if (typeof User.findOneAndUpdate === "function") {
+          const reservedUser = await User.findOneAndUpdate(
+            {
+              _id: req.authUser._id,
+              $or: [
+                { processingMinutesUsedMonth: { $lte: limits.monthlyProcessingMin - estimatedMinutes } },
+                { processingMinutesUsedMonth: { $exists: false } },
+              ],
+            },
+            { $inc: { processingMinutesUsedMonth: estimatedMinutes } },
+            { new: true }
+          );
+          if (!reservedUser) {
+            return res.status(402).json({
+              error: `You have reached your monthly limit of ${limits.monthlyProcessingMin} processing minutes on the ${limits.label} plan.`,
+            });
+          }
+          reservedMinutes = estimatedMinutes;
+        } else if ((req.authUser.processingMinutesUsedMonth || 0) >= limits.monthlyProcessingMin) {
+          return res.status(402).json({
+            error: `You have reached your monthly limit of ${limits.monthlyProcessingMin} processing minutes on the ${limits.label} plan.`,
+          });
+        }
       }
 
-      const { job, deduplicated } = await enqueueJob({
-        JobQueue,
-        user: { ...req.authUser.toObject?.(), _id: req.authUser._id, email: req.authUser.email, plan: effectivePlan },
-        projectId: project._id,
-        type,
-        payload: {
-          ...payload,
-          source: project.source,
-          brandKitId: project.brandKitId,
-          watermark: limits.watermark,
-          maxExportQuality: limits.maxExportQuality,
-        },
-        idempotencyKey,
-      });
+      let job, deduplicated;
+      try {
+        ({ job, deduplicated } = await enqueueJob({
+          JobQueue,
+          User,
+          user: { ...req.authUser.toObject?.(), _id: req.authUser._id, email: req.authUser.email, plan: effectivePlan },
+          projectId: project._id,
+          type,
+          payload: {
+            ...payload,
+            source: project.source,
+            brandKitId: project.brandKitId,
+            watermark: limits.watermark,
+            maxExportQuality: limits.maxExportQuality,
+            _reservedMinutes: reservedMinutes,
+          },
+          idempotencyKey,
+        }));
+      } catch (enqErr) {
+        if (reservedMinutes > 0 && typeof User.updateOne === "function") {
+          await User.updateOne(
+            { _id: req.authUser._id, processingMinutesUsedMonth: { $gte: reservedMinutes } },
+            { $inc: { processingMinutesUsedMonth: -reservedMinutes } }
+          ).catch(() => {});
+        }
+        throw enqErr;
+      }
+
+      // If deduplicated, refund the extra reservation from this duplicate call
+      if (deduplicated && reservedMinutes > 0 && typeof User.updateOne === "function") {
+        await User.updateOne(
+          { _id: req.authUser._id, processingMinutesUsedMonth: { $gte: reservedMinutes } },
+          { $inc: { processingMinutesUsedMonth: -reservedMinutes } }
+        ).catch(() => {});
+      }
 
       project.status = "queued";
       project.latestQueueJobId = job._id;
@@ -248,10 +292,18 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
         Math.ceil((Number(telemetry.videoDurationSec) || 0) / 60)
       );
 
-      if (job.userId && billedMinutes > 0) {
+      const reservedMinutes = Number(job.payload?._reservedMinutes || 0);
+      const deltaMinutes = billedMinutes - reservedMinutes;
+      if (job.userId) {
+        if (deltaMinutes !== 0) {
+          await User.updateOne(
+            { _id: job.userId },
+            { $inc: { processingMinutesUsedMonth: deltaMinutes } }
+          );
+        }
         await User.updateOne(
-          { _id: job.userId },
-          { $inc: { processingMinutesUsedMonth: billedMinutes } }
+          { _id: job.userId, activeJobsCount: { $gt: 0 } },
+          { $inc: { activeJobsCount: -1 } }
         );
       }
 
@@ -299,8 +351,23 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
         userMessage: sanitizeUserError(errorMessage, "job"),
       });
 
-      if (job.status === "failed" && job.projectId) {
-        await Project.updateOne({ _id: job.projectId }, { $set: { status: "failed" } });
+      if (job.status === "failed") {
+        if (job.projectId) {
+          await Project.updateOne({ _id: job.projectId }, { $set: { status: "failed" } });
+        }
+        if (job.userId) {
+          const reservedMinutes = Number(job.payload?._reservedMinutes || 0);
+          if (reservedMinutes > 0) {
+            await User.updateOne(
+              { _id: job.userId, processingMinutesUsedMonth: { $gte: reservedMinutes } },
+              { $inc: { processingMinutesUsedMonth: -reservedMinutes } }
+            ).catch(() => {});
+          }
+          await User.updateOne(
+            { _id: job.userId, activeJobsCount: { $gt: 0 } },
+            { $inc: { activeJobsCount: -1 } }
+          ).catch(() => {});
+        }
       }
       return res.json({ ok: true, status: job.status, nextRetryAt: job.nextRetryAt });
     } catch (err) {

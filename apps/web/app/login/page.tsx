@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, API_BASE } from "../../lib/api";
+import { api } from "../../lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -36,18 +36,6 @@ export default function LoginPage() {
           Continue editing projects, AI clips, and brand kits.
         </p>
 
-        <a
-          href={`${API_BASE}/auth/google`}
-          className="mt-6 w-full flex items-center justify-center gap-2 border border-[#D4D1C9] bg-[#F9F8F6] hover:bg-[#EFECE5] text-sm font-medium py-2.5 rounded-md transition-colors"
-        >
-          Continue with Google
-        </a>
-
-        <div className="my-6 flex items-center gap-3 text-xs text-[#8F98AD]">
-          <div className="h-px flex-1 bg-[#E4E2DC]" />
-          <span>or with email</span>
-          <div className="h-px flex-1 bg-[#E4E2DC]" />
-        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

@@ -146,6 +146,20 @@ async function createLiveStripeCheckoutSession({ user, quote, secretKey, fronten
   return data;
 }
 
+
+async function fetchLiveRazorpayPayment({ paymentId, keyId, keySecret }) {
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+  const resp = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`, {
+    method: "GET",
+    headers: { Authorization: `Basic ${auth}` },
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data.id) {
+    throw new Error(data?.error?.description || `Razorpay payment lookup failed (${resp.status})`);
+  }
+  return data;
+}
+
 module.exports = {
   PLAN_CATALOG,
   resolveGateway,
@@ -156,4 +170,5 @@ module.exports = {
   createLiveRazorpayOrder,
   createLiveStripeCheckoutSession,
   computeDeterministicExpiry,
+  fetchLiveRazorpayPayment,
 };

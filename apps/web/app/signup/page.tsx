@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { api, API_BASE } from "../../lib/api";
+import { api } from "../../lib/api";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -53,21 +53,9 @@ export default function SignupPage() {
           <>
             <h1 className="text-2xl font-semibold mt-6">Create your creator account</h1>
             <p className="text-sm text-[#525866] mt-1">
-              Start on the Free plan with 30 processing minutes every month.
+              Create your ContentOS workspace and choose a plan to start generating clips.
             </p>
 
-            <a
-              href={`${API_BASE}/auth/google`}
-              className="mt-6 w-full flex items-center justify-center gap-2 border border-[#D4D1C9] bg-[#F9F8F6] hover:bg-[#EFECE5] text-sm font-medium py-2.5 rounded-md transition-colors"
-            >
-              Sign up with Google
-            </a>
-
-            <div className="my-6 flex items-center gap-3 text-xs text-[#8F98AD]">
-              <div className="h-px flex-1 bg-[#E4E2DC]" />
-              <span>or with email</span>
-              <div className="h-px flex-1 bg-[#E4E2DC]" />
-            </div>
 
             <form onSubmit={handleSignup} className="space-y-4">
               <div>
@@ -132,7 +120,7 @@ export default function SignupPage() {
                 type="text"
                 required
                 maxLength={6}
-                inputMode="numeric"
+                pattern="\d{6}"
                 value={otpCode}
                 onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 placeholder="123456"
