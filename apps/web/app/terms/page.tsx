@@ -1,3 +1,11 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Terms of Service",
+  description: "Terms of service, billing, and usage guidelines for Splicen AI video clipping.",
+  alternates: { canonical: "/terms" },
+};
+
 import Link from "next/link";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { SiteFooter } from "../../components/SiteFooter";

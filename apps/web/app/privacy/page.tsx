@@ -1,3 +1,11 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "How Splicen handles uploaded videos, transcripts, auto-delete storage, and account data.",
+  alternates: { canonical: "/privacy" },
+};
+
 import Link from "next/link";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { SiteFooter } from "../../components/SiteFooter";
