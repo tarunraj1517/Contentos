@@ -1,6 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useState, FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { ShowcaseReels } from "../components/ShowcaseReels";
 import { SiteFooter } from "../components/SiteFooter";
@@ -42,32 +43,23 @@ const PLANS = [
   },
 ];
 
-const PIPELINE_STEPS = [
-  "ingest -> probing 1080p stream",
-  "whisper -> word timestamps ready",
-  "cuts -> removing 14 dead pauses",
-  "render -> 10 reels ready (9:16)",
-];
-
-const WAVE_BARS = [42, 78, 92, 12, 10, 70, 86, 58, 14, 12, 95, 74, 62, 15, 88, 72, 48, 10, 84, 66];
+const WAVE_BARS = [42, 78, 92, 12, 10, 70, 86, 58, 14, 12, 95, 74, 62, 15, 88, 72, 48, 10, 84, 66, 90, 52];
 
 export default function HomePage() {
+  const router = useRouter();
+  const [videoUrl, setVideoUrl] = useState("");
   const [currency, setCurrency] = useState<"INR" | "USD">("INR");
   const [cycle, setCycle] = useState<"monthly" | "yearly">("monthly");
   const [autoCut, setAutoCut] = useState(true);
-  const [simStep, setSimStep] = useState(4);
-  const [running, setRunning] = useState(false);
 
-  function runDemo() {
-    if (running) return;
-    setRunning(true);
-    setSimStep(0);
-    PIPELINE_STEPS.forEach((_, i) => {
-      setTimeout(() => {
-        setSimStep(i + 1);
-        if (i === PIPELINE_STEPS.length - 1) setRunning(false);
-      }, (i + 1) * 380);
-    });
+  function handleQuickStart(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = videoUrl.trim();
+    if (trimmed) {
+      router.push(`/signup?url=${encodeURIComponent(trimmed)}`);
+    } else {
+      router.push("/signup");
+    }
   }
 
   function formatPrice(p: (typeof PLANS)[number]) {
@@ -81,21 +73,21 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Header */}
+      {/* Minimal Sticky Header */}
       <header
         className="sticky top-0 z-40 border-b backdrop-blur-md"
         style={{
-          backgroundColor: "color-mix(in srgb, var(--bg) 86%, transparent)",
+          backgroundColor: "color-mix(in srgb, var(--bg) 88%, transparent)",
           borderColor: "var(--border)",
         }}
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <div className="max-w-5xl mx-auto px-5 sm:px-6 h-14 flex items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2 font-semibold text-sm tracking-tight">
             <img src="/favicon.svg" alt="Splicen" className="w-6 h-6 rounded" />
             <span>Splicen</span>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-6 text-xs font-medium cos-muted">
+          <nav className="hidden md:flex items-center gap-7 text-xs font-medium cos-muted">
             <a href="#showcase" className="hover:opacity-100 transition-opacity">
               Clips
             </a>
@@ -107,7 +99,7 @@ export default function HomePage() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <ThemeToggle variant="public" />
             <Link
               href="/login"
@@ -125,113 +117,115 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-10 sm:pt-14 pb-20 space-y-20 flex-1">
-        {/* Hero Split Bento */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-          <div className="lg:col-span-7 cos-panel rounded-xl p-6 sm:p-8 flex flex-col justify-between gap-8">
-            <div className="space-y-4">
-              <h1 className="text-4xl sm:text-5xl font-extrabold cos-tight leading-[1.05]">
-                1 video.
-                <br />
-                10 viral reels.
-              </h1>
-              <p className="text-sm sm:text-base cos-muted max-w-md">
-                Paste a YouTube link or upload an MP4. Splicen cuts hooks, removes silences, and burns captions in minutes.
-              </p>
-            </div>
+      <main className="flex-1 max-w-5xl w-full mx-auto px-5 sm:px-6">
+        {/* Open, Borderless Editorial Hero */}
+        <section className="pt-14 sm:pt-20 pb-14 sm:pb-16">
+          <div className="max-w-2xl space-y-6">
+            <h1 className="text-[2.65rem] sm:text-6xl font-extrabold cos-tight leading-[1.03] tracking-tight">
+              1 video.
+              <br />
+              10 viral reels.
+            </h1>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/signup"
-                className="px-5 py-2.5 rounded-lg cos-btn-primary text-xs sm:text-sm font-semibold"
+            <p className="text-base sm:text-lg cos-muted leading-relaxed max-w-xl">
+              Drop a YouTube link or MP4. Splicen finds the strongest hooks, cuts dead silences,
+              and burns crisp Hinglish &amp; English captions in minutes.
+            </p>
+
+            {/* Clean Single-Line Action Input (No Box-in-Box Clutter) */}
+            <form
+              onSubmit={handleQuickStart}
+              className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 max-w-xl"
+            >
+              <input
+                type="url"
+                value={videoUrl}
+                onChange={(e) => setVideoUrl(e.target.value)}
+                placeholder="Paste a YouTube link..."
+                aria-label="YouTube video link"
+                className="flex-1 h-11 px-3.5 rounded-lg border text-sm bg-transparent focus:outline-none"
+                style={{
+                  borderColor: "var(--border-strong, var(--border))",
+                  backgroundColor: "color-mix(in srgb, var(--surface) 60%, transparent)",
+                }}
+              />
+              <button
+                type="submit"
+                className="h-11 px-5 rounded-lg cos-btn-primary text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Start Creating →
-              </Link>
-              <a
-                href="#showcase"
-                className="px-4 py-2.5 rounded-lg cos-panel-2 text-xs sm:text-sm font-medium hover:opacity-85"
-              >
-                Watch clips
+                Get clips →
+              </button>
+            </form>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs cos-muted pt-1">
+              <span>Zero watermarks</span>
+              <span>·</span>
+              <span>1080p 9:16 exports</span>
+              <span>·</span>
+              <a href="#showcase" className="underline underline-offset-4 hover:opacity-100">
+                Watch real outputs ↓
               </a>
             </div>
           </div>
-
-          {/* Interactive Pipeline Simulator */}
-          <div className="lg:col-span-5 cos-panel rounded-xl p-5 flex flex-col justify-between gap-4">
-            <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: "var(--border)" }}>
-              <span className="cos-mono text-xs font-semibold">pipeline.run</span>
-              <span className="inline-flex items-center gap-1.5 cos-mono text-[10px] text-emerald-400">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                {running ? "RUNNING" : "READY"}
-              </span>
-            </div>
-
-            <div className="space-y-2 cos-mono text-xs">
-              {PIPELINE_STEPS.map((line, idx) => {
-                const done = simStep > idx;
-                return (
-                  <div
-                    key={line}
-                    className="px-3 py-2 rounded-lg cos-panel-2 flex items-center justify-between gap-2"
-                  >
-                    <span className={done ? "" : "cos-muted"}>{line}</span>
-                    <span className={done ? "text-emerald-400 font-semibold" : "cos-muted"}>
-                      {done ? "OK" : ".."}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              onClick={runDemo}
-              disabled={running}
-              className="w-full py-2.5 rounded-lg cos-btn-primary cos-mono text-xs font-semibold disabled:opacity-60"
-            >
-              {running ? "Processing..." : "Run ↵"}
-            </button>
-          </div>
         </section>
 
-        {/* Real 4-Reel Zero-Lag Showcase */}
-        <ShowcaseReels />
+        {/* Real Playable 9:16 Clips Showcase — Immediately Below Hero */}
+        <div className="border-t pt-12 sm:pt-14 pb-16" style={{ borderColor: "var(--border)" }}>
+          <ShowcaseReels />
+        </div>
 
-        {/* Engine Section */}
-        <section id="engine" className="space-y-5">
-          <div>
+        {/* Hairline-Divided Engine Section (Zero Nested Boxes) */}
+        <section
+          id="engine"
+          className="border-t py-14 sm:py-16 space-y-10"
+          style={{ borderColor: "var(--border)" }}
+        >
+          <div className="max-w-lg space-y-2">
             <h2 className="text-2xl sm:text-3xl font-bold cos-tight">Built to ship fast.</h2>
-            <p className="text-sm cos-muted mt-1">Tight pacing, crisp captions, zero bloat.</p>
+            <p className="text-sm sm:text-base cos-muted">
+              Tight pacing, frame-accurate captions, and zero timeline clutter.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 cos-panel rounded-xl p-5 sm:p-6 space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+            {/* Left: Open Interactive Waveform (No Card Box) */}
+            <div className="lg:col-span-6 space-y-5">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold">Auto-Cut Silences</h3>
-                  <p className="text-xs cos-muted">Strips awkward pauses before rendering.</p>
+                  <p className="text-xs cos-muted mt-0.5">
+                    Removes pauses over 0.48s and re-syncs word timestamps automatically.
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setAutoCut((v) => !v)}
-                  className={`px-3 py-1 rounded cos-mono text-xs font-semibold border ${
+                  className={`px-3 py-1 rounded-md cos-mono text-xs font-semibold border cursor-pointer transition-colors ${
                     autoCut
-                      ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/40"
-                      : "cos-panel-2 cos-muted"
+                      ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/40"
+                      : "cos-muted"
                   }`}
+                  style={!autoCut ? { borderColor: "var(--border)" } : undefined}
                 >
                   {autoCut ? "ON" : "OFF"}
                 </button>
               </div>
 
-              <div className="h-20 cos-panel-2 rounded-lg px-3 flex items-center justify-between gap-1">
+              <div
+                className="h-24 pt-3 pb-2 border-y flex items-end justify-between gap-1.5"
+                style={{ borderColor: "var(--border)" }}
+              >
                 {WAVE_BARS.map((h, i) => {
                   const isSilence = h < 18;
                   return (
                     <div
                       key={i}
-                      className={`flex-1 rounded-sm transition-all ${
-                        isSilence && autoCut ? "bg-red-500/50" : "bg-emerald-500/80"
+                      className={`flex-1 rounded-xs transition-all duration-200 ${
+                        isSilence && autoCut
+                          ? "bg-red-500/45"
+                          : isSilence
+                            ? "bg-zinc-500/40"
+                            : "bg-emerald-500/85"
                       }`}
                       style={{ height: `${h}%` }}
                     />
@@ -240,76 +234,106 @@ export default function HomePage() {
               </div>
 
               <div className="flex items-center justify-between cos-mono text-[11px] cos-muted">
-                <span>{autoCut ? "Dead air removed: -2.4s" : "Original audio kept"}</span>
-                <span>FFmpeg · 1080p</span>
+                <span>{autoCut ? "Dead air stripped: -2.4s" : "Original pacing kept"}</span>
+                <span>FFmpeg · 1080p · 9:16</span>
               </div>
             </div>
 
-            <div className="lg:col-span-5 cos-panel rounded-xl p-5 sm:p-6 flex flex-col justify-between gap-4">
-              <div className="space-y-3">
-                <h3 className="text-sm font-semibold">Everything in one workspace</h3>
-                <ul className="space-y-2 text-xs cos-muted">
-                  <li className="flex items-center justify-between cos-panel-2 px-3 py-2 rounded-lg">
-                    <span>Word-level Hinglish &amp; EN captions</span>
-                    <span className="cos-mono text-emerald-400">4 styles</span>
-                  </li>
-                  <li className="flex items-center justify-between cos-panel-2 px-3 py-2 rounded-lg">
-                    <span>Browser Trim, Format &amp; Audio editor</span>
-                    <span className="cos-mono text-emerald-400">9:16</span>
-                  </li>
-                  <li className="flex items-center justify-between cos-panel-2 px-3 py-2 rounded-lg">
-                    <span>Auto-cleanup storage</span>
-                    <span className="cos-mono text-emerald-400">24h / 72h</span>
-                  </li>
-                </ul>
+            {/* Right: Clean Hairline Editorial Rows */}
+            <div
+              className="lg:col-span-6 divide-y border-t border-b"
+              style={{ borderColor: "var(--border)" }}
+            >
+              <div className="py-4 flex items-baseline justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-semibold">Hinglish &amp; English captions</h3>
+                  <p className="text-xs cos-muted mt-1">
+                    Word-level sync with Gold Glow, Editorial, Comic Pop &amp; Dark Cinema presets.
+                  </p>
+                </div>
+                <span className="cos-mono text-[11px] text-emerald-500 shrink-0">01</span>
               </div>
-              <Link
-                href="/dashboard/ai-studio"
-                className="w-full py-2 rounded-lg cos-panel-2 text-center text-xs font-semibold hover:opacity-85"
-              >
-                Open AI Studio →
-              </Link>
+
+              <div className="py-4 flex items-baseline justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-semibold">Smart 9:16 face tracking</h3>
+                  <p className="text-xs cos-muted mt-1">
+                    Keeps speakers centered automatically, with instant trim and crop tweaks in browser.
+                  </p>
+                </div>
+                <span className="cos-mono text-[11px] text-emerald-500 shrink-0">02</span>
+              </div>
+
+              <div className="py-4 flex items-baseline justify-between gap-4">
+                <div>
+                  <h3 className="text-sm font-semibold">Automatic 24h / 72h cleanup</h3>
+                  <p className="text-xs cos-muted mt-1">
+                    Clips stay ready to download, then auto-delete cleanly so your storage never bloats.
+                  </p>
+                </div>
+                <span className="cos-mono text-[11px] text-emerald-500 shrink-0">03</span>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* Pricing */}
-        <section id="pricing" className="space-y-6">
+        {/* Unified Architectural Pricing Grid */}
+        <section
+          id="pricing"
+          className="border-t py-14 sm:py-16 space-y-8"
+          style={{ borderColor: "var(--border)" }}
+        >
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
               <h2 className="text-2xl sm:text-3xl font-bold cos-tight">Simple pricing.</h2>
-              <p className="text-sm cos-muted mt-1">Pay for processing minutes. Cancel anytime.</p>
+              <p className="text-sm cos-muted mt-1">
+                Pay for processing minutes. Zero watermarks on every plan.
+              </p>
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="flex items-center p-0.5 rounded-md cos-panel-2 cos-mono text-[11px]">
+              <div
+                className="flex items-center p-0.5 rounded-md border cos-mono text-[11px]"
+                style={{ borderColor: "var(--border)" }}
+              >
                 <button
                   type="button"
                   onClick={() => setCurrency("INR")}
-                  className={`px-2.5 py-1 rounded font-semibold ${currency === "INR" ? "cos-btn-primary" : "cos-muted"}`}
+                  className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
+                    currency === "INR" ? "cos-btn-primary" : "cos-muted"
+                  }`}
                 >
                   ₹
                 </button>
                 <button
                   type="button"
                   onClick={() => setCurrency("USD")}
-                  className={`px-2.5 py-1 rounded font-semibold ${currency === "USD" ? "cos-btn-primary" : "cos-muted"}`}
+                  className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
+                    currency === "USD" ? "cos-btn-primary" : "cos-muted"
+                  }`}
                 >
                   $
                 </button>
               </div>
-              <div className="flex items-center p-0.5 rounded-md cos-panel-2 text-[11px]">
+              <div
+                className="flex items-center p-0.5 rounded-md border text-[11px]"
+                style={{ borderColor: "var(--border)" }}
+              >
                 <button
                   type="button"
                   onClick={() => setCycle("monthly")}
-                  className={`px-2.5 py-1 rounded font-semibold ${cycle === "monthly" ? "cos-btn-primary" : "cos-muted"}`}
+                  className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
+                    cycle === "monthly" ? "cos-btn-primary" : "cos-muted"
+                  }`}
                 >
                   Monthly
                 </button>
                 <button
                   type="button"
                   onClick={() => setCycle("yearly")}
-                  className={`px-2.5 py-1 rounded font-semibold ${cycle === "yearly" ? "cos-btn-primary" : "cos-muted"}`}
+                  className={`px-2.5 py-1 rounded font-semibold cursor-pointer ${
+                    cycle === "yearly" ? "cos-btn-primary" : "cos-muted"
+                  }`}
                 >
                   Yearly
                 </button>
@@ -317,18 +341,26 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div
+            className="grid grid-cols-1 md:grid-cols-3 border rounded-xl overflow-hidden divide-y md:divide-y-0 md:divide-x"
+            style={{ borderColor: "var(--border)" }}
+          >
             {PLANS.map((p) => (
               <div
                 key={p.id}
-                className="cos-panel rounded-xl p-6 flex flex-col justify-between gap-6"
-                style={p.popular ? { borderColor: "#10B981" } : undefined}
+                className="p-6 sm:p-7 flex flex-col justify-between gap-7"
+                style={{
+                  borderColor: "var(--border)",
+                  backgroundColor: p.popular
+                    ? "color-mix(in srgb, var(--surface) 75%, transparent)"
+                    : "transparent",
+                }}
               >
-                <div className="space-y-3">
+                <div className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold">{p.name}</span>
+                    <span className="text-sm font-semibold">{p.name}</span>
                     {p.popular && (
-                      <span className="cos-mono text-[10px] text-emerald-400">POPULAR</span>
+                      <span className="cos-mono text-[10px] text-emerald-500">POPULAR</span>
                     )}
                   </div>
                   <div className="flex items-baseline gap-1">
@@ -339,7 +371,7 @@ export default function HomePage() {
                       /{cycle === "yearly" ? "yr" : "mo"}
                     </span>
                   </div>
-                  <ul className="space-y-1.5 text-xs cos-muted pt-1">
+                  <ul className="space-y-2 text-xs cos-muted pt-1">
                     <li>{p.minutes}</li>
                     <li>{p.jobs}</li>
                     <li>{p.seats}</li>
@@ -348,9 +380,10 @@ export default function HomePage() {
 
                 <Link
                   href={`/signup?plan=${p.id}`}
-                  className={`w-full py-2.5 rounded-lg text-center text-xs font-semibold ${
-                    p.popular ? "cos-btn-primary" : "cos-panel-2 hover:opacity-85"
+                  className={`w-full py-2.5 rounded-lg text-center text-xs font-semibold transition-opacity ${
+                    p.popular ? "cos-btn-primary" : "border hover:opacity-80"
                   }`}
+                  style={!p.popular ? { borderColor: "var(--border)" } : undefined}
                 >
                   Get {p.name}
                 </Link>
@@ -360,7 +393,6 @@ export default function HomePage() {
         </section>
       </main>
 
-      {/* Footer */}
       <SiteFooter />
     </div>
   );
