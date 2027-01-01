@@ -169,8 +169,8 @@ function createWorkspaceRouter({ User, Project, ClipJob, BrandKit, JobQueue, Tea
     return res.json({
       instagram:
         tone === "Hinglish"
-          ? `${baseLine}\n\nPoora breakdown dekho aur save kar lo baad ke liye.\n\nComment "NEXT" agar part 2 chahiye.\n\n#contentcreator #reelsindia #shorts #videoediting #contentos`
-          : `${baseLine}\n\nWatch the full breakdown and save this for later.\n\nComment "NEXT" if you want part 2.\n\n#contentcreator #reels #shorts #videoediting #contentos`,
+          ? `${baseLine}\n\nPoora breakdown dekho aur save kar lo baad ke liye.\n\nComment "NEXT" agar part 2 chahiye.\n\n#contentcreator #reelsindia #shorts #videoediting #splicen`
+          : `${baseLine}\n\nWatch the full breakdown and save this for later.\n\nComment "NEXT" if you want part 2.\n\n#contentcreator #reels #shorts #videoediting #splicen`,
       youtubeShorts: {
         title: `${title.slice(0, 85)} #shorts`,
         description: `${baseLine}\n\nSubscribe for daily creator breakdowns and editing workflows.\n#shorts #youtubeshorts #creators`,
