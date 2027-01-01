@@ -13,16 +13,28 @@ function createS3Client() {
   });
 }
 
-async function getPresignedUploadUrl({ key, contentType, expiresIn = 900 }) {
+async function getPresignedUploadUrl({ key, contentType, maxBytes, contentLength, expiresIn = 900 }) {
   const client = createS3Client();
   if (!client) return null;
   const { PutObjectCommand } = require("@aws-sdk/client-s3");
   const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
-  const cmd = new PutObjectCommand({
+
+  const declaredSize = Number(contentLength);
+  if (Number.isFinite(maxBytes) && maxBytes > 0 && Number.isFinite(declaredSize) && declaredSize > maxBytes) {
+    throw new Error(`Upload exceeds maximum allowed size of ${Math.round(maxBytes / (1024 * 1024))} MB.`);
+  }
+
+  const params = {
     Bucket: process.env.S3_BUCKET,
     Key: key,
     ContentType: contentType,
-  });
+  };
+  // Signing ContentLength guarantees S3 rejects any upload whose actual byte size differs
+  if (Number.isFinite(declaredSize) && declaredSize > 0) {
+    params.ContentLength = declaredSize;
+  }
+
+  const cmd = new PutObjectCommand(params);
   return getSignedUrl(client, cmd, { expiresIn });
 }
 

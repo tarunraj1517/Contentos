@@ -17,7 +17,7 @@ async function enqueueJob({
   timeoutMs = 25 * 60 * 1000,
 }) {
   if (idempotencyKey) {
-    const existing = await JobQueue.findOne({ idempotencyKey });
+    const existing = await JobQueue.findOne({ idempotencyKey, userId: user._id });
     if (existing) return { job: existing, deduplicated: true };
   }
 

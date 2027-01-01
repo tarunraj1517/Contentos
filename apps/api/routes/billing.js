@@ -23,7 +23,10 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
       const user = req.authUser;
       const plan = normalizePlan(user.plan);
       const limits = getPlanLimits(plan);
-      const payments = await Payment.find({ userEmail: user.email })
+      const payments = await Payment.find({
+        userEmail: user.email,
+        status: { $in: ["paid", "fulfilled", "refunded"] },
+      })
         .sort({ createdAt: -1 })
         .limit(20)
         .lean();
@@ -83,6 +86,29 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
               ? await createLiveRazorpayOrder({ user: req.authUser, quote, keyId, keySecret })
               : { id: `order_stub_${Date.now()}`, amount: quote.amountSmallestUnit, currency: quote.currency };
 
+        // Bind server-authoritative order -> user, plan, cycle, amount in DB
+        if (order?.id && typeof Payment?.findOneAndUpdate === "function") {
+          await Payment.findOneAndUpdate(
+            { razorpayOrderId: order.id },
+            {
+              $setOnInsert: {
+                userId: req.authUser._id,
+                userEmail: req.authUser.email,
+                provider: "razorpay",
+                plan: quote.plan,
+                billingCycle: quote.billingCycle,
+                amount: quote.amountSmallestUnit,
+                currency: quote.currency,
+                status: "pending",
+                fulfillmentStatus: "pending",
+                razorpayOrderId: order.id,
+                providerOrderId: order.id,
+              },
+            },
+            { upsert: true }
+          );
+        }
+
         return res.json({
           provider: "razorpay",
           order,
@@ -122,6 +148,27 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
               })
             : { id: `cs_stub_${Date.now()}`, url: "" };
 
+      if (session?.id && typeof Payment?.findOneAndUpdate === "function") {
+        await Payment.findOneAndUpdate(
+          { providerOrderId: session.id },
+          {
+            $setOnInsert: {
+              userId: req.authUser._id,
+              userEmail: req.authUser.email,
+              provider: "stripe",
+              plan: quote.plan,
+              billingCycle: quote.billingCycle,
+              amount: quote.amountSmallestUnit,
+              currency: quote.currency,
+              status: "pending",
+              fulfillmentStatus: "pending",
+              providerOrderId: session.id,
+            },
+          },
+          { upsert: true }
+        );
+      }
+
       return res.json({
         provider: "stripe",
         sessionId: session.id,
@@ -145,17 +192,14 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
     }
   });
 
-
-  // POST /api/billing/verify/razorpay — Instant signature verification + plan activation after Razorpay popup
+  // POST /api/billing/verify/razorpay — Server-order-locked signature verification + atomic idempotent activation
   router.post("/verify/razorpay", express.json({ limit: "1mb" }), requireAuth(User), async (req, res) => {
     try {
-      const {
-        razorpay_order_id,
-        razorpay_payment_id,
-        razorpay_signature,
-        plan,
-        billingCycle = "monthly",
-      } = req.body || {};
+      const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
+
+      if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+        return res.status(400).json({ error: "Missing payment verification details." });
+      }
 
       const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
       const valid = verifyRazorpayPaymentSignature({
@@ -173,7 +217,7 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
           method: "POST",
           statusCode: 400,
           userEmail: req.authUser.email,
-          technicalMessage: `Razorpay signature verification failed for order ${razorpay_order_id || "unknown"}`,
+          technicalMessage: `Razorpay signature verification failed for order ${razorpay_order_id}`,
           userMessage: "We could not verify your payment signature. If money was deducted, please contact support.",
         });
         return res.status(400).json({
@@ -181,21 +225,81 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
         });
       }
 
-      const quote = getServerPrice({ plan, billingCycle, currency: "INR" });
-      const existing = await Payment.findOne({ providerPaymentId: razorpay_payment_id });
-      if (existing && existing.status === "fulfilled") {
+      // SECURITY: Never trust client-supplied plan/billingCycle — bind strictly to server-saved order record
+      const storedOrder = await Payment.findOne({
+        razorpayOrderId: razorpay_order_id,
+        userEmail: req.authUser.email,
+      });
+
+      if (!storedOrder) {
+        await recordErrorEvent({
+          ErrorEvent,
+          source: "billing",
+          route: "/api/billing/verify/razorpay",
+          method: "POST",
+          statusCode: 400,
+          userEmail: req.authUser.email,
+          technicalMessage: `No server-side order record found for order ${razorpay_order_id} and user ${req.authUser.email}`,
+          userMessage: "This payment order does not match your account. Please contact support.",
+        });
+        return res.status(400).json({
+          error: "We could not match this payment order to your account. Please contact support.",
+        });
+      }
+
+      if (storedOrder.status === "fulfilled" || storedOrder.fulfillmentStatus === "fulfilled") {
         return res.json({
           ok: true,
           idempotent: true,
-          plan: req.authUser.plan,
-          planExpiresAt: req.authUser.planExpiresAt,
+          plan: storedOrder.plan,
+          planExpiresAt: storedOrder.planExpiresAt || req.authUser.planExpiresAt,
         });
+      }
+
+      // Re-verify server quote matches stored order amount
+      const quote = getServerPrice({
+        plan: storedOrder.plan,
+        billingCycle: storedOrder.billingCycle,
+        currency: storedOrder.currency || "INR",
+      });
+      if (Number(storedOrder.amount) < Number(quote.amountSmallestUnit)) {
+        return res.status(400).json({ error: "Payment amount does not match the selected plan." });
       }
 
       const user = await User.findById(req.authUser._id);
       if (!user) return res.status(404).json({ error: "Account not found." });
 
       const targetExpiry = computeDeterministicExpiry(user.planExpiresAt, quote.billingCycle);
+
+      // Atomic idempotent lock on the order record
+      const lockedOrder = await Payment.findOneAndUpdate(
+        {
+          razorpayOrderId: razorpay_order_id,
+          userEmail: req.authUser.email,
+          fulfillmentStatus: { $ne: "fulfilled" },
+        },
+        {
+          $set: {
+            razorpayPaymentId: razorpay_payment_id,
+            providerPaymentId: razorpay_payment_id,
+            status: "fulfilled",
+            fulfillmentStatus: "fulfilled",
+            planExpiresAt: targetExpiry,
+            fulfilledAt: new Date(),
+          },
+        },
+        { new: true }
+      );
+
+      if (!lockedOrder) {
+        return res.json({
+          ok: true,
+          idempotent: true,
+          plan: user.plan,
+          planExpiresAt: user.planExpiresAt,
+        });
+      }
+
       user.plan = quote.plan;
       user.lastPaidPlan = quote.plan;
       user.billingCycle = quote.billingCycle;
@@ -204,20 +308,6 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
       user.processingMinutesUsedMonth = 0;
       user.lastUsageResetAt = new Date();
       await user.save();
-
-      await Payment.findOneAndUpdate(
-        { providerPaymentId: razorpay_payment_id },
-        {
-          $set: {
-            userEmail: user.email,
-            amount: quote.amountSmallestUnit,
-            currency: "INR",
-            plan: quote.plan,
-            status: "fulfilled",
-          },
-        },
-        { upsert: true }
-      );
 
       return res.json({
         ok: true,
@@ -252,32 +342,53 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
         const paymentEntity = event.payload?.payment?.entity || {};
         const notes = paymentEntity.notes || {};
         const paymentId = paymentEntity.id;
+        const orderId = paymentEntity.order_id;
 
         if (paymentId && notes.userId && notes.plan) {
-          const existing = await Payment.findOne({ providerPaymentId: paymentId });
-          if (existing && existing.status === "fulfilled") {
+          const existing = await Payment.findOne({
+            $or: [
+              { providerPaymentId: paymentId },
+              ...(orderId ? [{ razorpayOrderId: orderId }] : []),
+            ],
+          });
+          if (existing && (existing.status === "fulfilled" || existing.fulfillmentStatus === "fulfilled")) {
             return res.json({ ok: true, idempotent: true });
+          }
+
+          const planToUse = existing?.plan || notes.plan;
+          const cycleToUse = existing?.billingCycle || notes.billingCycle || "monthly";
+          const expectedQuote = getServerPrice({ plan: planToUse, billingCycle: cycleToUse, currency: "INR" });
+          if (Number(paymentEntity.amount || 0) < expectedQuote.amountSmallestUnit) {
+            return res.status(400).json({ error: "Captured amount below plan price." });
           }
 
           const user = await User.findById(notes.userId);
           if (user) {
-            const targetExpiry = computeDeterministicExpiry(user.planExpiresAt, notes.billingCycle || "monthly");
-            user.plan = notes.plan;
-            user.lastPaidPlan = notes.plan;
-            user.billingCycle = notes.billingCycle || "monthly";
+            const targetExpiry = computeDeterministicExpiry(user.planExpiresAt, expectedQuote.billingCycle);
+            user.plan = expectedQuote.plan;
+            user.lastPaidPlan = expectedQuote.plan;
+            user.billingCycle = expectedQuote.billingCycle;
             user.billingProvider = "razorpay";
             user.planExpiresAt = targetExpiry;
             await user.save();
 
             await Payment.findOneAndUpdate(
-              { providerPaymentId: paymentId },
+              orderId ? { razorpayOrderId: orderId } : { providerPaymentId: paymentId },
               {
                 $set: {
+                  userId: user._id,
                   userEmail: user.email,
+                  provider: "razorpay",
                   amount: paymentEntity.amount,
-                  currency: paymentEntity.currency || "INR",
-                  plan: notes.plan,
+                  currency: String(paymentEntity.currency || "INR").toUpperCase(),
+                  plan: expectedQuote.plan,
+                  billingCycle: expectedQuote.billingCycle,
+                  razorpayPaymentId: paymentId,
+                  providerPaymentId: paymentId,
                   status: "fulfilled",
+                  fulfillmentStatus: "fulfilled",
+                  planExpiresAt: targetExpiry,
+                  fulfilledAt: new Date(),
                 },
               },
               { upsert: true }
@@ -292,7 +403,7 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
     }
   });
 
-  // POST /api/billing/webhooks/stripe — Server-verified idempotent webhook
+  // POST /api/billing/webhooks/stripe — Server-verified idempotent webhook with paid + amount checks
   router.post("/webhooks/stripe", express.raw({ type: "application/json" }), async (req, res, next) => {
     try {
       const sig = req.headers["stripe-signature"];
@@ -302,21 +413,38 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
       const event = JSON.parse(req.body.toString("utf8"));
       if (event.type === "checkout.session.completed") {
         const session = event.data?.object || {};
+        if (session.payment_status && session.payment_status !== "paid") {
+          return res.json({ ok: true, skipped: "unpaid" });
+        }
+
         const meta = session.metadata || {};
         const paymentId = session.payment_intent || session.id;
 
         if (paymentId && meta.userId && meta.plan) {
           const existing = await Payment.findOne({ providerPaymentId: paymentId });
-          if (existing && existing.status === "fulfilled") {
+          if (existing && (existing.status === "fulfilled" || existing.fulfillmentStatus === "fulfilled")) {
             return res.json({ ok: true, idempotent: true });
+          }
+
+          const currency = String(session.currency || "usd").toUpperCase();
+          const expectedQuote = getServerPrice({
+            plan: meta.plan,
+            billingCycle: meta.billingCycle || "monthly",
+            currency: currency === "INR" ? "INR" : "USD",
+          });
+          if (
+            session.amount_total !== undefined &&
+            Number(session.amount_total) < expectedQuote.amountSmallestUnit
+          ) {
+            return res.status(400).json({ error: "Paid amount below plan price." });
           }
 
           const user = await User.findById(meta.userId);
           if (user) {
-            const targetExpiry = computeDeterministicExpiry(user.planExpiresAt, meta.billingCycle || "monthly");
-            user.plan = meta.plan;
-            user.lastPaidPlan = meta.plan;
-            user.billingCycle = meta.billingCycle || "monthly";
+            const targetExpiry = computeDeterministicExpiry(user.planExpiresAt, expectedQuote.billingCycle);
+            user.plan = expectedQuote.plan;
+            user.lastPaidPlan = expectedQuote.plan;
+            user.billingCycle = expectedQuote.billingCycle;
             user.billingProvider = "stripe";
             user.stripeCustomerId = session.customer || user.stripeCustomerId;
             user.planExpiresAt = targetExpiry;
@@ -326,11 +454,19 @@ function createBillingRouter({ User, Payment, Subscription, ErrorEvent, createRa
               { providerPaymentId: paymentId },
               {
                 $set: {
+                  userId: user._id,
                   userEmail: user.email,
-                  amount: session.amount_total,
-                  currency: String(session.currency || "usd").toUpperCase(),
-                  plan: meta.plan,
+                  provider: "stripe",
+                  amount: session.amount_total ?? expectedQuote.amountSmallestUnit,
+                  currency,
+                  plan: expectedQuote.plan,
+                  billingCycle: expectedQuote.billingCycle,
+                  providerOrderId: session.id,
+                  providerPaymentId: paymentId,
                   status: "fulfilled",
+                  fulfillmentStatus: "fulfilled",
+                  planExpiresAt: targetExpiry,
+                  fulfilledAt: new Date(),
                 },
               },
               { upsert: true }

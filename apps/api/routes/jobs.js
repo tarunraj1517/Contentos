@@ -48,7 +48,7 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
       const s3Key = `uploads/${req.authUser._id}/${project._id}/${Date.now()}_${safeName}`;
       const uploadUrl =
         typeof getPresignedUploadUrl === "function"
-          ? await getPresignedUploadUrl({ key: s3Key, contentType, maxBytes })
+          ? await getPresignedUploadUrl({ key: s3Key, contentType, maxBytes, contentLength: Number(fileSizeBytes) })
           : null;
 
       project.status = "uploading";
@@ -204,7 +204,20 @@ function createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPre
       if (!job) return res.status(404).json({ error: "Active job lease not found." });
 
       let savedClipJobId = null;
-      const renderedClips = Array.isArray(result.clips) ? result.clips : [];
+      const renderedClips =
+        Array.isArray(result.clips) && result.clips.length > 0
+          ? result.clips
+          : result.clip && (result.clip.s3Key || result.clip.url)
+            ? [
+                {
+                  title: job.payload?.clipTitle ? `${job.payload.clipTitle} (Edited)` : "Edited Clip",
+                  duration: Number(result.clip.duration || 0),
+                  url: result.clip.url || "",
+                  s3Key: result.clip.s3Key || "",
+                  sourceKey: job.payload?.sourceKey || "",
+                },
+              ]
+            : [];
       if (ClipJob && renderedClips.length > 0) {
         const clipJob = await ClipJob.create({
           userEmail: job.userEmail,

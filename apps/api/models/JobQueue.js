@@ -40,7 +40,7 @@ const JobQueueSchema = new mongoose.Schema(
     completedAt: { type: Date, default: null },
 
     lastError: { type: String, default: "" },
-    idempotencyKey: { type: String, unique: true, sparse: true },
+    idempotencyKey: { type: String, default: undefined },
 
     // Cost & performance telemetry for Admin Dashboard
     telemetry: {
@@ -55,5 +55,6 @@ const JobQueueSchema = new mongoose.Schema(
 
 JobQueueSchema.index({ status: 1, nextRetryAt: 1, priority: 1, createdAt: 1 });
 JobQueueSchema.index({ userId: 1, status: 1 });
+JobQueueSchema.index({ userId: 1, idempotencyKey: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.models.JobQueue || mongoose.model("JobQueue", JobQueueSchema);

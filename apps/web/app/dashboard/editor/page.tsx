@@ -315,13 +315,14 @@ function ClipEditorInner() {
     return () => window.clearInterval(id);
   }, [isPlaying, previewVideoUrl, trimStart, trimEnd]);
 
-  // Poll export job status
+  // Poll export job status (uses custom jobId, not MongoDB _id)
   useEffect(() => {
-    if (!exportJob?._id) return;
+    const pollId = exportJob?.jobId;
+    if (!pollId) return;
     if (exportJob.status === "completed" || exportJob.status === "failed") return;
     const id = window.setInterval(async () => {
       try {
-        const res = await api.jobs.get(exportJob._id);
+        const res = await api.jobs.get(pollId);
         if (res?.job) {
           setExportJob(res.job);
           if (res.job.status === "failed") {
@@ -333,7 +334,7 @@ function ClipEditorInner() {
       }
     }, 3000);
     return () => window.clearInterval(id);
-  }, [exportJob?._id, exportJob?.status]);
+  }, [exportJob?.jobId, exportJob?.status]);
 
   const activeKit = brandKits.find((k) => k._id === selectedBrandKitId) || null;
   const activeStyle = CAPTION_STYLES.find((s) => s.id === captionStyleId) || CAPTION_STYLES[0];
@@ -425,6 +426,11 @@ function ClipEditorInner() {
         payload: {
           sourceJobId: clipJobId || null,
           clipIndex: Number(clipIdx || 0),
+          sourceKey: selectedClip?.sourceKey || "",
+          s3Key: selectedClip?.s3Key || "",
+          clipTitle: selectedClip?.title || "",
+          startSec: trimStart,
+          endSec: trimEnd,
           trimStart,
           trimEnd,
           aspectRatio: aspect,

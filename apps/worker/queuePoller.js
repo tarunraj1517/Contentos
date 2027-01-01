@@ -37,6 +37,49 @@ async function sendHeartbeat(jobId, data = {}) {
   }
 }
 
+function buildEditClipPayload(p = {}) {
+  const caps = p.captions && typeof p.captions === "object" ? p.captions : {};
+  const inputKey =
+    p.inputKey ||
+    (p.sourceKey && String(p.sourceKey).startsWith("masters/") ? p.sourceKey : "") ||
+    p.s3Key ||
+    p.source?.s3Key ||
+    "";
+  const mode =
+    p.mode ||
+    (String(inputKey).startsWith("masters/") ? "rerender" : "trim");
+  const startSec = Number(p.startSec ?? p.trimStart ?? 0);
+  const endSec = Number(p.endSec ?? p.trimEnd ?? Math.max(startSec + 1, 30));
+  const focusX = Number(p.focusX ?? p.focusPoint?.x ?? 50);
+  const lang = String(caps.language || p.language || "hinglish").toLowerCase();
+
+  return {
+    inputKey,
+    mode,
+    startSec,
+    endSec,
+    focusX,
+    aspectRatio: p.aspectRatio || "9:16",
+    brandKit: p.brandKit || null,
+    plan: p.plan || "creator",
+    captionSettings: {
+      captionsEnabled: caps.enabled !== false && p.autoCaptions !== false,
+      enabled: caps.enabled !== false && p.autoCaptions !== false,
+      style: caps.style || p.captionStyle || "podcast_gold_glow",
+      position: caps.position || p.captionPosition || "bottom",
+      size: caps.size || p.captionSize || "medium",
+      language: lang,
+      aspectRatio: p.aspectRatio || "9:16",
+      quality: p.quality || p.maxExportQuality || "1080p",
+      cinemaLook: p.cinemaLook !== false,
+      smartFaceCrop: p.smartFaceTrack !== false && p.smartFaceCrop !== false,
+      ambientBgm: Boolean(p.ambientBgm),
+      punchlineOutro: Boolean(p.punchlineOutro),
+      autoCutPauses: p.autoCutPauses !== false,
+    },
+  };
+}
+
 async function processJob(job) {
   const startedAt = Date.now();
   const hbTimer = setInterval(() => {
@@ -52,25 +95,15 @@ async function processJob(job) {
 
     if (job.type === "edit_clip") {
       await sendHeartbeat(job.jobId, { stage: "rendering", progressPct: 45 });
-      const lang = String(p.language || "hinglish").toLowerCase();
-      const editPayload = {
-        ...p,
-        captionSettings: {
-          captionsEnabled: p.autoCaptions !== false,
-          enabled: p.autoCaptions !== false,
-          style: p.captionStyle || "hormozi",
-          position: p.captionPosition || "bottom",
-          size: p.captionSize || "md",
-          language: lang,
-          aspectRatio: p.aspectRatio || "9:16",
-          quality: p.maxExportQuality || "1080p",
-        },
-      };
+      const editPayload = buildEditClipPayload(p);
       const resp = await axios.post(`${localRenderUrl}/edit-clip`, editPayload, {
         headers: localRenderHeaders(),
         timeout: job.timeoutMs || 25 * 60 * 1000,
       });
       result = resp.data || {};
+      if (result.success === false) {
+        throw new Error(result.error || "Clip edit rendering failed.");
+      }
     } else if (job.type === "ai_detect_clips" || job.type === "render_clips" || job.type === "auto_captions") {
       await sendHeartbeat(job.jobId, { stage: "analyzing", progressPct: 35 });
 
@@ -124,6 +157,13 @@ async function processJob(job) {
       result = resp.data || { cleaned: true };
     }
 
+    const billedDurationSec = Number(
+      result.videoDurationSec ||
+        result.clip?.duration ||
+        p.source?.durationSec ||
+        (Array.isArray(result.clips) ? result.clips.reduce((s, c) => s + Number(c.duration || 0), 0) : 0)
+    );
+
     await axios.post(
       `${API_BASE_URL}/api/jobs/worker/${encodeURIComponent(job.jobId)}/complete`,
       {
@@ -131,14 +171,14 @@ async function processJob(job) {
         result,
         telemetry: {
           processingMs: Date.now() - startedAt,
-          videoDurationSec: Number(result.videoDurationSec || p.source?.durationSec || (Array.isArray(result.clips) ? result.clips.reduce((s, c) => s + Number(c.duration || 0), 0) : 0)),
+          videoDurationSec: billedDurationSec,
         },
       },
       { headers: apiHeaders(), timeout: 15000 }
     );
   } catch (err) {
     const detail = err.response?.data?.error || err.message || "Worker processing failed";
-    const isFatal = /invalid youtube|bot|cookies|sign in|no clips|empty transcript|exceeds|plan supports|unavailable|private video|400|403/i.test(detail);
+    const isFatal = /invalid youtube|invalid clip|invalid mode|invalid time|bot|cookies|sign in|no clips|empty transcript|exceeds|plan supports|unavailable|private video|400|403/i.test(detail);
     console.error(`[worker:${WORKER_ID}] Job ${job.jobId} failed (fatal=${isFatal}):`, detail);
     await axios
       .post(
@@ -185,4 +225,4 @@ if (require.main === module) {
   pollLoop();
 }
 
-module.exports = { pollLoop, processJob };
+module.exports = { pollLoop, processJob, buildEditClipPayload };

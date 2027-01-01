@@ -115,6 +115,13 @@ app.post("/analyze-video", internalAuth, async (req, res) => {
       videoTitle = title;
     }
 
+    let sourceDurationSec = 0;
+    try {
+      sourceDurationSec = Math.round(await getAudioDuration(videoFile));
+    } catch (e) {
+      console.warn(`[${runId}] duration probe skipped:`, e.message);
+    }
+
     console.log(`[${runId}] transcribing...`);
     report({ stage: "transcribing" });
     const transcript = await transcribeVideo(videoFile);
@@ -196,7 +203,7 @@ app.post("/analyze-video", internalAuth, async (req, res) => {
 
     await drain();
     console.log(`[${runId}] done: ${clips.length} clip(s)`);
-    res.json({ success: true, clips, videoTitle });
+    res.json({ success: true, clips, videoTitle, videoDurationSec: sourceDurationSec });
   } catch (err) {
     console.error(`[${runId}] analyze-video failed:`, err.message);
     await drain().catch(() => {});

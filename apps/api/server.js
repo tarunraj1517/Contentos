@@ -65,7 +65,13 @@ app.use(
 
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || "dev-change-me-in-production",
+    secret: (() => {
+      if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+      if (process.env.NODE_ENV === "production") {
+        throw new Error("SESSION_SECRET environment variable is required in production.");
+      }
+      return "dev-only-local-session-secret";
+    })(),
     resave: false,
     saveUninitialized: false,
     cookie: {
