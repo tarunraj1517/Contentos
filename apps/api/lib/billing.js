@@ -117,7 +117,7 @@ async function createLiveRazorpayOrder({ user, quote, keyId, keySecret }) {
 }
 
 async function createLiveStripeCheckoutSession({ user, quote, secretKey, frontendUrl }) {
-  const baseUrl = String(frontendUrl || "http://localhost:3000").replace(/\/+$/, "");
+  const baseUrl = String(frontendUrl || "http://localhost:3000").split(",")[0].trim().replace(/\/+$/, "");
   const params = new URLSearchParams();
   params.set("mode", "payment");
   params.set("success_url", `${baseUrl}/dashboard/billing?checkout=success`);

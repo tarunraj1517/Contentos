@@ -44,7 +44,54 @@ const app = express();
 const PORT = Number(process.env.PORT || 4000);
 const isProd = process.env.NODE_ENV === "production";
 
+app.disable("x-powered-by");
 app.set("trust proxy", 1);
+
+// Security response headers
+app.use((_req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  next();
+});
+
+// Lightweight in-memory sliding-window rate limiter (zero extra dependencies)
+function createRateLimiter({ windowMs, max, message }) {
+  const hits = new Map();
+  setInterval(() => {
+    const cutoff = Date.now() - windowMs;
+    for (const [key, arr] of hits.entries()) {
+      const kept = arr.filter((t) => t > cutoff);
+      if (kept.length === 0) hits.delete(key);
+      else hits.set(key, kept);
+    }
+  }, Math.max(60_000, windowMs)).unref();
+  return (req, res, next) => {
+    const ip = req.ip || req.socket?.remoteAddress || "unknown";
+    const now = Date.now();
+    const cutoff = now - windowMs;
+    const arr = (hits.get(ip) || []).filter((t) => t > cutoff);
+    if (arr.length >= max) {
+      return res.status(429).json({ error: message || "Too many requests. Please try again shortly." });
+    }
+    arr.push(now);
+    hits.set(ip, arr);
+    return next();
+  };
+}
+
+const authRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: "Too many authentication attempts. Please wait 15 minutes and try again.",
+});
+
+const errorReportLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  message: "Rate limit exceeded.",
+});
 
 const allowedOrigins = String(process.env.FRONTEND_URL || "http://localhost:3000")
   .split(",")
@@ -108,8 +155,9 @@ app.get("/api/health", (_req, res) => {
 });
 
 // Core ContentOS Routes
-app.use("/api/auth", createAuthRouter({ User, sendOtpEmail }));
-app.use("/api/projects", createProjectsRouter({ User, Project, ClipJob, JobQueue }));
+app.use("/api/auth", authRateLimiter, createAuthRouter({ User, sendOtpEmail }));
+app.use("/api/projects", createProjectsRouter({ User, Project, ClipJob, JobQueue, BrandKit }));
+app.use("/api/workspace/report-error", errorReportLimiter);
 app.use("/api/jobs", createJobsRouter({ User, Project, ClipJob, JobQueue, ErrorEvent, getPresignedUploadUrl }));
 app.use(
   "/api/clips",

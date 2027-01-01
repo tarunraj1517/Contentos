@@ -2,7 +2,7 @@ const express = require("express");
 const { requireAuth } = require("../lib/auth");
 const { enqueueJob } = require("../lib/queue");
 
-function createProjectsRouter({ User, Project, ClipJob, JobQueue }) {
+function createProjectsRouter({ User, Project, ClipJob, JobQueue, BrandKit }) {
   const router = express.Router();
   router.use(requireAuth(User));
 
@@ -47,7 +47,12 @@ function createProjectsRouter({ User, Project, ClipJob, JobQueue }) {
         description: String(req.body?.description || "").trim().slice(0, 1000),
         folder: String(req.body?.folder || "General").trim().slice(0, 60),
         tags: Array.isArray(req.body?.tags) ? req.body.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 12) : [],
-        brandKitId: req.body?.brandKitId || null,
+        brandKitId: await (async () => {
+          if (!req.body?.brandKitId) return null;
+          if (!BrandKit || typeof BrandKit.findOne !== "function") return null;
+          const owned = await BrandKit.findOne({ _id: req.body.brandKitId, userId: req.authUser._id }).select("_id").lean();
+          return owned ? owned._id : null;
+        })(),
         source: {
           type: req.body?.sourceType === "youtube" ? "youtube" : "upload",
           youtubeUrl: req.body?.youtubeUrl ? String(req.body.youtubeUrl).trim() : "",
@@ -85,7 +90,15 @@ function createProjectsRouter({ User, Project, ClipJob, JobQueue }) {
       if (typeof req.body?.description === "string") allowed.description = req.body.description.trim().slice(0, 1000);
       if (typeof req.body?.folder === "string" && req.body.folder.trim()) allowed.folder = req.body.folder.trim().slice(0, 60);
       if (Array.isArray(req.body?.tags)) allowed.tags = req.body.tags.map((t) => String(t).trim()).filter(Boolean).slice(0, 12);
-      if (req.body?.brandKitId !== undefined) allowed.brandKitId = req.body.brandKitId || null;
+      if (req.body?.brandKitId !== undefined) {
+        if (!req.body.brandKitId) {
+          allowed.brandKitId = null;
+        } else if (BrandKit && typeof BrandKit.findOne === "function") {
+          const owned = await BrandKit.findOne({ _id: req.body.brandKitId, userId: req.authUser._id }).select("_id").lean();
+          if (!owned) return res.status(404).json({ error: "Brand Kit not found." });
+          allowed.brandKitId = owned._id;
+        }
+      }
       if (req.body?.defaultCaptionSettings) allowed.defaultCaptionSettings = req.body.defaultCaptionSettings;
       if (req.body?.status === "archived" || req.body?.status === "ready" || req.body?.status === "draft") {
         allowed.status = req.body.status;

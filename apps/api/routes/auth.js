@@ -104,8 +104,10 @@ function createAuthRouter({ User, sendOtpEmail }) {
       const code = String(req.body?.code || "").trim();
 
       const user = await User.findOne({ email }).select("+otpHash +otpExpiresAt +otpAttempts");
-      if (!user) return res.status(404).json({ error: "Account not found." });
-      if (user.emailVerified) return res.status(200).json({ user: serializeUser(user) });
+      if (!user) return res.status(400).json({ error: "Invalid or expired OTP code." });
+      if (user.emailVerified) {
+        return res.status(400).json({ error: "This email is already verified. Please log in." });
+      }
 
       if (user.otpAttempts >= MAX_OTP_ATTEMPTS) {
         return res.status(429).json({ error: "Too many OTP attempts. Request a new code." });
@@ -287,6 +289,7 @@ function createAuthRouter({ User, sendOtpEmail }) {
       user.passwordHash = hashPassword(newPassword);
       user.authProviders = Array.from(new Set([...(user.authProviders || []), "password"]));
       await user.save();
+      await rotateSession(req, user);
 
       return res.json({ ok: true, message: "Password updated successfully." });
     } catch (err) {
@@ -297,8 +300,14 @@ function createAuthRouter({ User, sendOtpEmail }) {
   // POST /api/auth/logout
   router.post("/logout", (req, res) => {
     if (!req.session) return res.json({ ok: true });
+    const isProd = process.env.NODE_ENV === "production";
     req.session.destroy(() => {
-      res.clearCookie("connect.sid");
+      res.clearCookie("connect.sid", {
+        httpOnly: true,
+        sameSite: isProd ? "none" : "lax",
+        secure: isProd,
+        path: "/",
+      });
       return res.json({ ok: true });
     });
   });

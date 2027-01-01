@@ -272,6 +272,7 @@ async function createAllClips(videoFile, clips, segments, words, captionSettings
     const masterFile = path.join(CLIP_DIR, `${runId}_m${idx}.mp4`);
     const file = path.join(CLIP_DIR, `${runId}_c${idx}.mp4`);
     const assFile = path.join(CLIP_DIR, `${runId}_c${idx}.ass`);
+    let tightMaster = null;
     try {
       if (!(duration > 0)) throw new Error(`Invalid clip range for clip ${idx}: start=${start} end=${end}`);
 
@@ -281,7 +282,6 @@ async function createAllClips(videoFile, clips, segments, words, captionSettings
       let clipSegments = rebase(segments, start, end);
       let effectiveDuration = duration;
       let activeMaster = masterFile;
-      let tightMaster = null;
 
       if (captionSettings?.autoCutPauses) {
         const ranges = computeKeepRanges(clipWords, duration);

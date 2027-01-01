@@ -2,7 +2,7 @@ require("dotenv").config();
 const Groq = require("groq-sdk");
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
-const MODELS = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b"];
+const MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 const BATCH_SIZE = 35;
 
 function cleanText(value) {

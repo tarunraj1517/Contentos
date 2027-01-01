@@ -68,12 +68,13 @@ function createAdminRouter({ User, Project, JobQueue, Payment, AdminLog, ErrorEv
   // GET /api/admin/users
   router.get("/users", async (req, res, next) => {
     try {
-      const q = String(req.query?.q || "").trim();
-      const filter = q
+      const q = String(req.query?.q || "").trim().slice(0, 80);
+      const safeQ = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const filter = safeQ
         ? {
             $or: [
-              { email: { $regex: q, $options: "i" } },
-              { name: { $regex: q, $options: "i" } },
+              { email: { $regex: safeQ, $options: "i" } },
+              { name: { $regex: safeQ, $options: "i" } },
             ],
           }
         : {};
