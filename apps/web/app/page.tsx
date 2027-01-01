@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { ShowcaseReels } from "../components/ShowcaseReels";
 
 const WORKFLOW_STEPS = [
   {
@@ -190,6 +191,9 @@ export default function HomePage() {
           </Link>
 
           <nav className="hidden md:flex items-center gap-7 text-sm text-[#525866]">
+            <a href="#showcase" className="hover:text-[#111318] transition-colors">
+              Showcase
+            </a>
             <a href="#workflow" className="hover:text-[#111318] transition-colors">
               How It Works
             </a>
@@ -354,6 +358,8 @@ export default function HomePage() {
         </section>
 
         {/* How It Works */}
+        <ShowcaseReels />
+
         <section id="workflow" className="pt-12 border-t border-[#E4E2DC]">
           <div className="max-w-xl mb-10">
             <p className="text-xs font-mono uppercase tracking-widest text-[#1D4ED8] mb-2">How It Works</p>
